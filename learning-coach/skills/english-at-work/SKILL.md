@@ -3,7 +3,7 @@ name: english-at-work
 description: Improve the English in a PR description, commit message, Slack message or email, explain why, and log the correction to the learning notebook.
 argument-hint: "[text | my last commit message | this PR description]"
 disable-model-invocation: true
-allowed-tools: Bash(printenv LEARNING_NOTEBOOK) Bash(true) Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" *)
+allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" *) Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/progress.mjs" *)
 ---
 
 # English at work
@@ -69,23 +69,18 @@ If the text is already good, say so, give at most one optional improvement, and 
 
 Start only after the full reply from section 2 is visible to the learner. Log what that reply says, once per submitted text, leaving out "Read aloud". Skip logging if nothing needed correcting, or if the learner asked not to log. Follow-up questions about a correction are not new corrections.
 
-1. Notebook path: run `printenv LEARNING_NOTEBOOK || true` with the Bash tool, as its own command. If it prints nothing, use `~/code/self-learn-english`. Expand `~` to the home directory.
-2. Check the notebook in one separate command that only reads: `test -d "<notebook>" && git -C "<notebook>" rev-parse --show-toplevel && git -C "<notebook>" branch --show-current || true`. Wait for the result before running anything else on the notebook. If the directory is missing, is not the root of its own git repo, or is not on `main`, log nothing: say so in one line, with the path and the reason, and stop. Do not create the repo, switch branches or write anywhere else.
-3. If the repo has an `origin` remote, run `git pull --ff-only` there. If it fails, carry on locally and skip the push in step 7.
-4. Append the correction as described under "Notebook format".
-5. Add the "Remember" phrase as a card. It dates and schedules it, and skips phrases already in the deck: never edit `cards.json` yourself.
+1. Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/progress.mjs" where` with the Bash tool, as its own command. It returns `notebook`, `today` and `correctionsFile`. If it fails (no notebook, not a git repo, not on `main`), log nothing: show its message in one line and stop. Do not create or repair the notebook.
+2. Append the correction to `correctionsFile` in that `notebook`, as described under "Notebook format". Its heading has the date `today` and no key: the script adds the key.
+3. Add the "Remember" phrase as a card. It dates and schedules it, and skips phrases already in the deck: never edit `cards.json` yourself.
 
    `node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" add "<front>" "<back>" "<example>"`
 
-   Inside each text, use no double quotes, `$`, backticks or backslashes; use single quotes instead. If it fails, show its message in one line and still commit the correction.
-6. Stage and commit only the files this run changed, so a new month's file or a new `cards.json` is included. Leave any other changes in the notebook alone.
-   - If step 5 succeeded and its `added` is not empty: `git -C "<notebook>" add -- corrections/YYYY-MM.md vocab/cards.json`, then `git -C "<notebook>" commit -m "Log English correction" -- corrections/YYYY-MM.md vocab/cards.json`.
-   - Otherwise (step 5 failed, or the phrase was skipped): `git -C "<notebook>" add -- corrections/YYYY-MM.md`, then `git -C "<notebook>" commit -m "Log English correction" -- corrections/YYYY-MM.md`.
-7. Push `main` to `origin` if there is one. Never force-push. If the push fails, keep the local commit and say so.
+   Inside each text, use no double quotes, `$`, backticks or backslashes; use single quotes instead. If it fails, show its message in one line and still log the correction.
+4. Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/progress.mjs" log correction`. It gives today's new entry its key, such as `2026-12-01#c03`, and makes a local commit of the notebook files only. Nothing is pushed: whether the notebook is ever published is the learner's choice. If it says a `Summary:` line is missing, add it under that heading and run it once more.
 
-Run git against the notebook with `git -C "<notebook>"`, so the current work repo is never touched. Write the path literally in every command: no shell variables, no `cd`.
+Write the notebook path literally: no shell variables, no `cd`. Never run git in the notebook yourself.
 
-Finish with one line saying what was saved, for example: `Logged to corrections/2026-01.md, 1 card added (first due 2026-01-16), pushed.` Report any step that did not happen.
+Finish with one line saying what was saved, for example: `Logged 2026-01-15#c02 to corrections/2026-01.md, 1 card added (first due 2026-01-16), saved locally.` Report any step that did not happen.
 
 ## Notebook format
 
@@ -97,10 +92,12 @@ The notebook holds work text outside the work repo. In everything logged, includ
 
 ### corrections/YYYY-MM.md
 
-Append to the current month's file. Create it with the heading `# Corrections YYYY-MM` if it does not exist. Never rewrite earlier entries.
+Append to the current month's file. Create it with the heading `# Corrections YYYY-MM` if it does not exist. Never rewrite earlier entries. Write the heading as `## <today> · <kind of text>` with no key, then a `Summary:` line: one sentence on what this correction teaches, readable on its own.
 
 ```markdown
-## YYYY-MM-DD: Slack message
+## YYYY-MM-DD · Slack message
+
+Summary: Asked for a review as a question instead of an order.
 
 **Original**
 

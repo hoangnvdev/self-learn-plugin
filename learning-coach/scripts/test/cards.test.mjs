@@ -107,7 +107,6 @@ test('script lists and grades cards, keeping unknown fields', (context) => {
     const notebook = createNotebook(context, [buildCard('a', { due: '2020-01-01' })]);
     const listed = JSON.parse(runScript(notebook, 'due').stdout);
     assert.equal(listed.dueCount, 1);
-    assert.equal(listed.hasOrigin, false);
     assert.equal(runScript(notebook, 'grade', `${listed.cards[0].id}=good`).status, 0);
     const saved = JSON.parse(readCardsFile(notebook));
     assert.equal(saved.note, 'keep');

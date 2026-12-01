@@ -30,9 +30,7 @@ Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" due 3` with the Bash tool, a
 Then, using the `notebook` path it printed (written literally: no shell variables, no `cd`), read:
 
 - `profile.md` and, if it exists, `skill-map.md`. Treat `TODO` as unknown.
-- Past ideas: `git -C "<notebook>" log -30 --grep="^Daily:" --format=%s`
-
-Then run `node "${CLAUDE_PLUGIN_ROOT}/scripts/progress.mjs" context` as its own command. It returns `briefs` (the newest saved week, month, quarter and year briefs), `recent` (the notes and phrases of corrections not yet in a weekly brief), `rewrite` (one past correction not yet drilled, with its `key`, or null) and `pendingCount`. Use these instead of reading `corrections/`: "Needs work" and "Next focus" in the newest briefs are the learner's current weak spots. If it fails, carry on without it.
+Then run `node "${CLAUDE_PLUGIN_ROOT}/scripts/progress.mjs" context` as its own command. It returns `briefs` (the newest saved week, month, quarter and year briefs), `recent` (the notes and phrases of corrections not yet in a weekly brief), `rewrite` (one past correction not yet drilled, with its `key`, or null), `ideas` (past ideas, newest first), `drills` (recent drill types, newest first), and `pendingCount`. Use these instead of reading `corrections/`: "Needs work" and "Next focus" in the newest briefs are the learner's current weak spots. If it fails, carry on without it.
 
 Do not describe this preparation. Never show a card's `back` or `example` before the learner has answered it.
 
@@ -45,7 +43,7 @@ Skip this part, in one line, if nothing is due. Otherwise, for each card:
 
 ## 3. One new idea
 
-Choose one small software idea: the requested topic, else a gap from `skill-map.md` or `profile.md`, else something useful to most engineers. Do not repeat a past idea.
+Choose one small software idea: the requested topic, else a gap from `skill-map.md` or `profile.md`, else something useful to most engineers. Do not repeat an idea in `ideas`.
 
 Ask one question that lets the learner reason towards it, then **end your message and wait**. After the reply, explain the idea in at most 5 one-sentence bullets, building on what they said: what it is, why it matters, and one practical example. Link the official docs if you know the page; say when you are unsure. Never invent a link.
 
@@ -53,7 +51,7 @@ In the same message, start the drill.
 
 ## 4. One English drill
 
-Past `Daily:` messages end with `(drill: <type>)`. Choose the type below used least recently: one never used first, in the order listed. Never the same type as the last session. Skip a type whose condition is not met.
+`drills` lists the recent drill types, newest first. Choose the type below used least recently: one never used first, in the order listed. Never the same type as the last session. Skip a type whose condition is not met.
 
 | Type | The learner gets | The learner writes |
 |---|---|---|
@@ -71,11 +69,13 @@ Then give a natural version and at most 2 short reasons. If the learner's answer
 
 ## 5. Save
 
-1. If `hasOrigin` is true, run `git -C "<notebook>" pull --ff-only`. If it fails, carry on locally and skip the push.
-2. If cards were answered, run `node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" grade <id>=<grade> ...` once, with all of them. It sets the new dates: never edit `cards.json` yourself. If it fails, show its message and leave `cards.json` out of the commit.
-3. Commit with the message `Daily: <idea in a few words> (drill: <type>)`, adding the correction's `key` after `rewrite`, for example `(drill: rewrite 2026-11-26#2)`. Leave out `(drill: …)` if no drill was done. With graded cards: `git -C "<notebook>" commit -m "Daily: ..." -- vocab/cards.json`. Without: `git -C "<notebook>" commit --allow-empty --only -m "Daily: ..."`. The message records the idea, so it is not repeated. Keep work details out of it.
-4. If `hasOrigin` is true, push `main` to `origin`. Never force-push. If it fails, keep the local commit.
+1. If cards were answered, run `node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" grade <id>=<grade> ...` once, with all of them. It sets the new dates: never edit `cards.json` yourself. If it fails, show its message and still log the session.
+2. Log the session in one command, leaving out the fields for parts not done:
 
-If the learner says "stop" at any point, save the cards answered so far. Record the idea only if you explained it; otherwise use the message `Review cards`, or save nothing if no card was answered.
+   `node "${CLAUDE_PLUGIN_ROOT}/scripts/progress.mjs" log daily "<summary>" "Idea=<idea in a few words>" "Drill=<type>" "Cards=<n> graded"`
 
-The final message must still show the drill feedback. End it with two lines at most: the card results, the idea, what was saved and when the next card is due. Report any step that did not happen. If `pendingCount` is more than 0, add one line: `Tip: run /learning-coach:recap to sum up the finished weeks.` Do not offer another round.
+   For `rewrite`, add the correction's key: `"Drill=rewrite 2026-11-26#c02"`. The summary is one line, such as `Debounce vs throttle; explain drill; 2 cards graded.` The fields record the idea and the drill, so they are not repeated. Keep work details out of them. It writes the entry with its key and makes a local commit of the notebook files only. Nothing is pushed: whether the notebook is ever published is the learner's choice. Inside each text, use no double quotes, `$`, backticks or backslashes; use single quotes instead.
+
+If the learner says "stop" at any point, save the cards answered so far. Add the `Idea` field only if you explained it, and save nothing if no card was answered and no idea was explained.
+
+The final message must still show the drill feedback. End it with two lines at most: the card results, the idea, the session key and commit the script printed, and when the next card is due. Report any step that did not happen. If `pendingCount` is more than 0, add one line: `Tip: run /learning-coach:recap to sum up the finished weeks.` Do not offer another round.

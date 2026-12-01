@@ -1,8 +1,8 @@
 import { deepFreeze } from './deepFreeze.mjs';
+import { MISTAKE_TAGS } from './entries.mjs';
 import { checkIsInRange } from './periods.mjs';
 import { GRADES, getCardId } from './schedule.mjs';
 
-export const MISTAKE_TAGS = deepFreeze(['Grammar', 'Spelling', 'Clarity', 'Tone']);
 export const BRIEF_SECTIONS = deepFreeze([
     { key: 'best', title: 'Best' },
     { key: 'needsWork', title: 'Needs work' },
@@ -13,82 +13,9 @@ export const BRIEF_SECTIONS = deepFreeze([
 const MASTERED_INTERVAL = 30;
 const HARDEST_CARD_COUNT = 3;
 const MS_PER_DAY = 86_400_000;
-const RECAP_SUBJECT = /^Recap:/;
-const DRILLED_REWRITE = /\(drill: rewrite (\d{4}-\d{2}-\d{2}#\d+)\)/g;
-const ENTRY_HEADING = /^## (\d{4}-\d{2}-\d{2}): (.*)$/;
-const SECTION_LABEL = /^\*\*(.+)\*\*$/;
-const BULLET = /^- (.*)$/;
-const QUOTE = /^> ?(.*)$/;
-const TAG_AT_START = new RegExp(`^(${MISTAKE_TAGS.join('|')})\\b`);
+const NOT_PRACTICE_KINDS = deepFreeze(['recap']);
+const REWRITE_DRILL = /^rewrite (\S+)/;
 const LEVEL_TITLES = deepFreeze({ week: 'Week', month: 'Month', quarter: 'Quarter', year: 'Year' });
-
-const collectSections = (lines) => {
-    const sections = {};
-    let current = null;
-    for (const line of lines) {
-        const label = line.match(SECTION_LABEL);
-        if (label) {
-            current = label[1];
-            sections[current] = [];
-        } else if (current) {
-            sections[current].push(line);
-        }
-    }
-    return sections;
-};
-
-const pickMatches = (lines = [], pattern) =>
-    lines.map((line) => line.match(pattern)?.[1]?.trimEnd()).filter((text) => text !== undefined);
-
-const joinQuote = (lines) => pickMatches(lines, QUOTE).join('\n').trim();
-
-// Keyed by position within the day, not by title: two texts on one day may share a title.
-const buildEntryKey = (date, entries) => `${date}#${entries.filter((entry) => entry.date === date).length + 1}`;
-
-const buildEntry = (key, date, title, lines) => {
-    const sections = collectSections(lines);
-    const why = pickMatches(sections.Why, BULLET);
-    return {
-        key,
-        date,
-        title,
-        original: joinQuote(sections.Original),
-        improved: joinQuote(sections.Improved),
-        why,
-        remember: pickMatches(sections.Remember, BULLET),
-        tags: why.map((note) => note.match(TAG_AT_START)?.[1]).filter(Boolean),
-    };
-};
-
-export const parseCorrections = (text) => {
-    const entries = [];
-    let heading = null;
-    let lines = [];
-    const closeEntry = () => {
-        if (heading) entries.push(buildEntry(buildEntryKey(heading[1], entries), heading[1], heading[2].trim(), lines));
-    };
-    for (const line of text.split(/\r?\n/)) {
-        const match = line.match(ENTRY_HEADING);
-        if (!match) {
-            lines.push(line);
-            continue;
-        }
-        closeEntry();
-        heading = match;
-        lines = [];
-    }
-    closeEntry();
-    return entries;
-};
-
-export const parseCommits = (log) =>
-    (log ?? '')
-        .split('\n')
-        .filter(Boolean)
-        .map((line) => {
-            const [date, ...subject] = line.split('\t');
-            return { date, subject: subject.join('\t') };
-        });
 
 const countTags = (entries) =>
     Object.fromEntries(
@@ -104,12 +31,11 @@ const checkReachedMastery = (card, range) => {
 const countDaysInRange = (range) =>
     Math.round((Date.parse(`${range.end}T00:00:00Z`) - Date.parse(`${range.start}T00:00:00Z`)) / MS_PER_DAY) + 1;
 
-export const buildStats = ({ entries, cards, commits }, range) => {
+export const buildStats = ({ entries, cards, sessions }, range) => {
     const periodEntries = entries.filter((entry) => checkIsInRange(entry.date, range));
+    const practiceSessions = sessions.filter((session) => !NOT_PRACTICE_KINDS.includes(session.kind));
     const practiceDays = new Set(
-        commits
-            .filter((commit) => checkIsInRange(commit.date, range) && !RECAP_SUBJECT.test(commit.subject))
-            .map((commit) => commit.date),
+        [...periodEntries, ...practiceSessions.filter((session) => checkIsInRange(session.date, range))].map((item) => item.date),
     );
     const reviewsByCard = cards.map((card) => ({
         card,
@@ -174,15 +100,15 @@ export const renderBrief = (key, range, stats, sections) => {
 
 export const checkHasBullets = (text) => typeof text === 'string' && formatBullets(text) !== '';
 
-export const summarizeEntry = ({ date, title, why, remember }) => ({ date, title, why, remember });
+export const summarizeEntry = ({ key, title, summary, why, remember }) => ({ key, title, summary, why, remember });
 
-export const findRewriteEntry = (entries, commits) => {
-    const drilledKeys = new Set(
-        commits.flatMap((commit) => [...commit.subject.matchAll(DRILLED_REWRITE)].map((match) => match[1])),
-    );
-    const candidates = entries.filter((entry) => !drilledKeys.has(entry.key) && entry.original && entry.improved);
-    const newest = candidates.at(-1);
+const findDrilledKeys = (sessions) =>
+    new Set(sessions.map((session) => session.fields.Drill?.match(REWRITE_DRILL)?.[1]).filter(Boolean));
+
+export const findRewriteEntry = (entries, sessions) => {
+    const drilledKeys = findDrilledKeys(sessions);
+    const newest = entries.filter((entry) => !drilledKeys.has(entry.key) && entry.original && entry.improved).at(-1);
     if (!newest) return null;
-    const { key, date, title, original, improved } = newest;
-    return { key, date, title, original, improved };
+    const { key, title, original, improved } = newest;
+    return { key, title, original, improved };
 };

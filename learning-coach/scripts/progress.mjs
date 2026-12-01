@@ -1,7 +1,8 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { deepFreeze } from './lib/deepFreeze.mjs';
-import { checkHasOrigin, getDeckPath, locateNotebook, readDeck, readGit, readText, writeFileSafely } from './lib/notebook.mjs';
+import { SESSION_KINDS, appendSession, keyNewCorrections, parseCorrections, parseSessions } from './lib/entries.mjs';
+import { commitNotebookChanges, getDeckPath, locateNotebook, readDeck, readText, writeFileSafely } from './lib/notebook.mjs';
 import {
     LEVELS,
     checkIsInRange,
@@ -18,8 +19,6 @@ import {
     checkIsEmptyStats,
     findRewriteEntry,
     formatStats,
-    parseCommits,
-    parseCorrections,
     renderBrief,
     summarizeEntry,
 } from './lib/progress.mjs';
@@ -27,33 +26,45 @@ import { addDays, getLocalToday } from './lib/schedule.mjs';
 
 const PROGRESS_FOLDER = 'progress';
 const CORRECTIONS_FOLDER = 'corrections';
-const CORRECTIONS_FILE = /^\d{4}-\d{2}\.md$/;
+const SESSIONS_FOLDER = 'sessions';
+const MONTH_FILE = /^\d{4}-\d{2}\.md$/;
 const DEFAULT_PENDING_LIMIT = 5;
 const RECENT_ENTRY_LIMIT = 8;
-const USAGE =
-    'Usage: progress.mjs context | pending [limit] | save <period> <best> <needs-work> <phrases> <next-focus> | show [week|month|quarter|year]';
+const PAST_ITEM_LIMIT = 30;
+const RECENT_DRILL_LIMIT = 10;
+const CORRECTION_KIND = 'correction';
+const FIELD_NAME = /^[A-Z][A-Za-z ]*$/;
+const USAGE = [
+    'Usage: progress.mjs where | context | pending [limit] | show [week|month|quarter|year]',
+    '| save <period> <best> <needs-work> <phrases> <next-focus>',
+    `| log correction | log <${SESSION_KINDS.join('|')}> <summary> [Field=value ...]`,
+].join(' ');
 
 const getBriefPath = (key) => `${PROGRESS_FOLDER}/${key}.md`;
 
-const readCorrections = (notebook) => {
-    const folder = join(notebook, CORRECTIONS_FOLDER);
-    if (!existsSync(folder)) return [];
-    return readdirSync(folder)
-        .filter((name) => CORRECTIONS_FILE.test(name))
+const getMonthFile = (folder, date) => `${folder}/${date.slice(0, 7)}.md`;
+
+const readMonthFiles = (notebook, folder, parse) => {
+    const path = join(notebook, folder);
+    if (!existsSync(path)) return [];
+    return readdirSync(path)
+        .filter((name) => MONTH_FILE.test(name))
         .sort()
-        .flatMap((name) => parseCorrections(readText(join(folder, name))));
+        .flatMap((name) => parse(readText(join(path, name))));
 };
 
+const readOptionalText = (path) => (existsSync(path) ? readText(path) : '');
+
 const loadNotebookData = (notebook) => ({
-    entries: readCorrections(notebook),
+    entries: readMonthFiles(notebook, CORRECTIONS_FOLDER, parseCorrections),
+    sessions: readMonthFiles(notebook, SESSIONS_FOLDER, parseSessions),
     cards: readDeck(getDeckPath(notebook)).cards,
-    commits: parseCommits(readGit(notebook, 'log', '--format=%ad%x09%s', '--date=short')),
 });
 
-const findEarliestDate = ({ entries, cards, commits }) => {
+const findEarliestDate = ({ entries, sessions, cards }) => {
     const dates = [
         ...entries.map((entry) => entry.date),
-        ...commits.map((commit) => commit.date),
+        ...sessions.map((session) => session.date),
         ...cards.flatMap((card) => [card.added, ...(card.history ?? []).map((entry) => entry.date)]),
     ].filter(Boolean);
     return dates.sort()[0] ?? null;
@@ -88,11 +99,7 @@ const describePending = (notebook, data, key) => {
     const stats = buildStats(data, range);
     const sources =
         range.level === 'week'
-            ? {
-                  entries: data.entries
-                      .filter((entry) => checkIsInRange(entry.date, range))
-                      .map(summarizeEntry),
-              }
+            ? { entries: data.entries.filter((entry) => checkIsInRange(entry.date, range)).map(summarizeEntry) }
             : {
                   briefs: getChildKeys(key)
                       .filter((childKey) => checkHasBrief(notebook, childKey))
@@ -129,19 +136,35 @@ const findNewestBrief = (notebook, level) => {
     return newestKey ? readBrief(notebook, newestKey) : null;
 };
 
+const listNewestFieldValues = (sessions, kind, field, limit) =>
+    sessions
+        .filter((session) => session.kind === kind && session.fields[field])
+        .map((session) => session.fields[field])
+        .reverse()
+        .slice(0, limit);
+
+const showWhere = (notebook, data, today) => ({
+    notebook,
+    today,
+    correctionsFile: getMonthFile(CORRECTIONS_FOLDER, today),
+    correctionsFileExists: existsSync(join(notebook, getMonthFile(CORRECTIONS_FOLDER, today))),
+});
+
 const showContext = (notebook, data, today) => {
-    const briefs = LEVELS.map((level) => findNewestBrief(notebook, level)).filter(Boolean);
     const newestWeek = listSavedKeys(notebook, 'week').at(-1);
     const coveredUntil = newestWeek ? getPeriodRange(newestWeek).end : '';
     return {
         notebook,
-        hasOrigin: checkHasOrigin(notebook),
-        briefs,
+        today,
+        briefs: LEVELS.map((level) => findNewestBrief(notebook, level)).filter(Boolean),
         recent: data.entries
             .filter((entry) => entry.date > coveredUntil)
             .slice(-RECENT_ENTRY_LIMIT)
             .map(summarizeEntry),
-        rewrite: findRewriteEntry(data.entries, data.commits),
+        rewrite: findRewriteEntry(data.entries, data.sessions),
+        ideas: listNewestFieldValues(data.sessions, 'daily', 'Idea', PAST_ITEM_LIMIT),
+        drills: listNewestFieldValues(data.sessions, 'daily', 'Drill', RECENT_DRILL_LIMIT),
+        scenarios: listNewestFieldValues(data.sessions, 'vocab', 'Scenario', PAST_ITEM_LIMIT),
         pendingCount: listPendingKeys(notebook, data, today).length,
     };
 };
@@ -150,7 +173,6 @@ const listPending = (notebook, data, today, [limitText]) => {
     const keys = listPendingKeys(notebook, data, today);
     return {
         notebook,
-        hasOrigin: checkHasOrigin(notebook),
         pendingCount: keys.length,
         pending: keys.slice(0, parseLimit(limitText)).map((key) => describePending(notebook, data, key)),
     };
@@ -158,8 +180,7 @@ const listPending = (notebook, data, today, [limitText]) => {
 
 const saveBrief = (notebook, data, today, [key, ...sectionTexts]) => {
     if (!key || sectionTexts.length !== BRIEF_SECTIONS.length) throw new Error(USAGE);
-    const pendingKeys = listPendingKeys(notebook, data, today);
-    if (!pendingKeys.includes(key)) {
+    if (!listPendingKeys(notebook, data, today).includes(key)) {
         throw new Error(`"${key}" is not ready: it is unfinished, already saved, or waits for a shorter period's brief.`);
     }
     const sections = {};
@@ -184,7 +205,56 @@ const showLevel = (notebook, data, today, [level = 'week']) => {
     };
 };
 
-const COMMANDS = deepFreeze({ context: showContext, pending: listPending, save: saveBrief, show: showLevel });
+const flattenText = (text) => String(text ?? '').replace(/\s+/g, ' ').trim();
+
+const parseFields = (args) =>
+    Object.fromEntries(
+        args.map((arg) => {
+            const separator = arg.indexOf('=');
+            const name = flattenText(arg.slice(0, separator));
+            const value = flattenText(arg.slice(separator + 1));
+            if (separator < 1 || !FIELD_NAME.test(name) || value === '') {
+                throw new Error(`Field "${arg}" must look like Name=value, with a capitalised name.\n${USAGE}`);
+            }
+            return [name, value];
+        }),
+    );
+
+const logCorrection = (notebook, today) => {
+    const file = getMonthFile(CORRECTIONS_FOLDER, today);
+    const path = join(notebook, file);
+    if (!existsSync(path)) throw new Error(`No corrections file for this month: ${file}. Nothing was saved.`);
+    const { text, keys } = keyNewCorrections(readText(path), today);
+    if (keys.length === 0) throw new Error(`No new entry dated ${today} in ${file}. Nothing was saved.`);
+    writeFileSafely(path, text);
+    return { keys, message: `${keys[0]} correction${keys.length > 1 ? ` (+${keys.length - 1} more)` : ''}` };
+};
+
+const logSession = (notebook, today, kind, [summaryText, ...fieldArgs]) => {
+    const summary = flattenText(summaryText);
+    if (summary === '') throw new Error(`A session needs a one-line summary.\n${USAGE}`);
+    const fields = parseFields(fieldArgs);
+    const file = getMonthFile(SESSIONS_FOLDER, today);
+    const path = join(notebook, file);
+    const { text, key } = appendSession(readOptionalText(path), today.slice(0, 7), today, { kind, summary, fields });
+    writeFileSafely(path, text);
+    return { keys: [key], message: `${key} ${kind}: ${summary}` };
+};
+
+const logEntry = (notebook, data, today, [kind, ...args]) => {
+    if (kind !== CORRECTION_KIND && !SESSION_KINDS.includes(kind)) throw new Error(USAGE);
+    const { keys, message } = kind === CORRECTION_KIND ? logCorrection(notebook, today) : logSession(notebook, today, kind, args);
+    return { notebook, keys, commit: commitNotebookChanges(notebook, message) };
+};
+
+const COMMANDS = deepFreeze({
+    where: showWhere,
+    context: showContext,
+    pending: listPending,
+    save: saveBrief,
+    show: showLevel,
+    log: logEntry,
+});
 
 const runCommand = ([command = '', ...args]) => {
     if (!Object.hasOwn(COMMANDS, command)) throw new Error(USAGE);

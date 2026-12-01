@@ -25,20 +25,15 @@ The learner reads this in a terminal, in their second language. Every message:
 
 ## 1. Prepare
 
-Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" due 1` with the Bash tool, as its own command. If it fails, show its message in one line and stop. Do not create or repair the notebook. Use only `notebook` and `hasOrigin` from its output; this skill does not review cards.
+Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/progress.mjs" context` with the Bash tool, as its own command. If it fails, show its message in one line and stop. Do not create or repair the notebook. It returns `notebook`, `briefs` (the newest saved week, month, quarter and year briefs), `recent` (the notes and phrases of corrections not yet in a weekly brief), `scenarios` (past scenarios, newest first) and `pendingCount`. "Needs work" and "Next focus" in the newest briefs are the learner's current weak spots.
 
-Then, using that `notebook` path (written literally: no shell variables, no `cd`), read:
-
-- `profile.md`. Treat `TODO` as unknown.
-- Past scenarios: `git -C "<notebook>" log -30 --grep="^Vocab:" --format=%s`
-
-Then run `node "${CLAUDE_PLUGIN_ROOT}/scripts/progress.mjs" context` as its own command. It returns `briefs` (the newest saved week, month, quarter and year briefs), `recent` (the notes and phrases of corrections not yet in a weekly brief) and `pendingCount`. Use these instead of reading `corrections/`: "Needs work" and "Next focus" in the newest briefs are the learner's current weak spots. If it fails, carry on without it.
+Then read `profile.md` in that `notebook` folder. Treat `TODO` as unknown.
 
 Do not describe this preparation.
 
 ## 2. Scenario
 
-Choose one situation the learner meets at work: the requested topic, else a "Needs work" or "Next focus" item from the newest briefs, else a weak spot or wanted topic from `profile.md`, else one that fits their role and the messages in their recent corrections, else a common one in software teams (an incident update, a sprint demo, pushing back on scope, a design review). Do not repeat a past scenario.
+Choose one situation the learner meets at work: the requested topic, else a "Needs work" or "Next focus" item from the newest briefs, else a weak spot or wanted topic from `profile.md`, else one that fits their role and the messages in their recent corrections, else a common one in software teams (an incident update, a sprint demo, pushing back on scope, a design review). Do not repeat a scenario in `scenarios`.
 
 Describe it in 2–3 bullets: who they talk to, what happened, what they need to say. Use placeholders for names; invent the details. Then ask them to write or say it in 1–3 sentences, in their own words. **End your message and wait.** Never answer for the learner.
 
@@ -64,16 +59,16 @@ In the same message, list the phrases numbered and ask: keep all as cards, or na
 
 ## 5. Save
 
-1. If `hasOrigin` is true, run `git -C "<notebook>" pull --ff-only`. If it fails, carry on locally and skip the push.
-2. Add every kept phrase in one command. It dates and schedules the cards: never edit `cards.json` yourself.
+1. Add every kept phrase in one command. It dates and schedules the cards: never edit `cards.json` yourself.
 
    `node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" add "<front>" "<back>" "<example>" "<front>" "<back>" "<example>" ...`
 
-   Inside each text, use no double quotes, `$`, backticks or backslashes; use single quotes instead. If it fails, show its message and do not commit.
-3. Commit, even when every phrase was skipped: the message records the scenario, so it is not repeated. Keep work details out of it.
-   - If `added` is not empty, stage and commit only that file, so a new `cards.json` is included: `git -C "<notebook>" add -- vocab/cards.json`, then `git -C "<notebook>" commit -m "Vocab: <scenario in a few words>" -- vocab/cards.json`.
-   - If `added` is empty, the file did not change: `git -C "<notebook>" commit --allow-empty --only -m "Vocab: <scenario in a few words>"`.
-4. If `hasOrigin` is true, push `main` to `origin`. Never force-push. If it fails, keep the local commit.
+   Inside each text, use no double quotes, `$`, backticks or backslashes; use single quotes instead. If it fails, show its message and still log the session.
+2. Log the session, even when every phrase was skipped, so the scenario is not repeated:
+
+   `node "${CLAUDE_PLUGIN_ROOT}/scripts/progress.mjs" log vocab "<summary>" "Scenario=<scenario in a few words>" "Phrases=<phrase>; <phrase>; <phrase>"`
+
+   The summary is one line, such as `Explaining a delay to a client; 3 phrases kept.` Keep work details out of it. It writes the entry with its key and makes a local commit of the notebook files only. Nothing is pushed: whether the notebook is ever published is the learner's choice. Inside each text, use no double quotes, `$`, backticks or backslashes; use single quotes instead.
 
 Each card:
 
@@ -83,4 +78,4 @@ Each card:
 | `back` | The phrase itself, as the learner would say it. Not a rule or grammar name. Use `…` for an open part, never a placeholder like `[name]` |
 | `example` | One natural sentence using the phrase, different from the one in step 3 |
 
-The final message must still show the feedback from step 4 if it was not shown yet. End it with two lines at most: the cards added and skipped (the script reports phrases already in the deck), what was saved, and the first due dates the script reports. Report any step that did not happen. If `pendingCount` is more than 0, add one line: `Tip: run /learning-coach:recap to sum up the finished weeks.` Do not offer another round.
+The final message must still show the feedback from step 4 if it was not shown yet. End it with two lines at most: the cards added and skipped (the script reports phrases already in the deck), the session key and commit, and the first due dates the scripts report. Report any step that did not happen. If `pendingCount` is more than 0, add one line: `Tip: run /learning-coach:recap to sum up the finished weeks.` Do not offer another round.

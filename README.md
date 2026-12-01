@@ -4,9 +4,9 @@
 
 - It improves the English in the text you write at work.
 - It teaches one small software idea at a time.
-- It saves your progress to your own private Git repo, the "notebook", so it carries over between sessions and devices.
+- It saves your progress to your own local Git repo, the "notebook", which reads like a document: every correction and session has a key and a one-line summary.
 
-Version 0.4.0. It is in early use: the author has been trying it daily since 2026-11-25. The skills work, but details may change.
+Version 0.5.0. It is in early use: the author has been trying it daily since 2026-11-25. The skills work, but details may change.
 
 ## Skills
 
@@ -74,11 +74,15 @@ The notebook is a separate Git repo. By default it is `~/code/self-learn-english
 self-learn-english/
 ├── profile.md               your goals, English level, stack, weak spots
 ├── corrections/2026-12.md   one file per month, entries are only added
+├── sessions/2026-12.md      one entry per daily, vocab, review and recap session
 ├── vocab/cards.json         review cards
 └── progress/                briefs, such as 2026-12-w1.md, 2026-12.md, 2026-Q4.md, 2026.md
 ```
 
-- The skills commit to `main`. They push only if the notebook has an `origin` remote, and they never force-push.
+- Each entry has a key: the date, `c` for a correction or `s` for a session, and its number that day. `2026-12-01#c03` is the 3rd correction on 1 December, `2026-12-01#s02` the 2nd session. Keys start with the date, so they group and sort by day.
+- Each entry has a `Summary:` line, so you can skim a month without reading every entry.
+- After each session the script makes one local commit on `main`, with the key and summary as its message. It stages only the files the skills write, never `profile.md`.
+- The skills never push or pull. The notebook stays on your computer unless you choose to publish it yourself.
 - If the notebook is missing, not a Git repo, or not on `main`, the skills stop and tell you. They do not create or repair it.
 
 ## Requirements
@@ -105,7 +109,7 @@ git -C ~/code/self-learn-english commit -m "Create notebook"
 
 Then write your goals, English level, tech stack and weak spots in `profile.md`. The more it says about your work, the closer the scenarios and drills are to your real day.
 
-To sync between devices, add a **private** remote as `origin`.
+The skills never push. If you want a copy elsewhere, add a remote and push it yourself; keep it **private**, because it holds text from your work.
 
 ### 2. Install the plugin
 
@@ -159,7 +163,7 @@ learning-coach/
 ├── skills/                      one folder per skill, with SKILL.md
 └── scripts/
     ├── cards.mjs                due, grade, add: reads and writes review cards
-    ├── progress.mjs             context, pending, save, show: progress briefs
+    ├── progress.mjs             where, context, pending, save, show, log: entries, keys, local commits, briefs
     ├── lib/                     shared code
     └── test/                    tests
 ```

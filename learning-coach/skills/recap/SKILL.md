@@ -42,15 +42,13 @@ Rules:
 
 After the last item, if `pendingCount` was larger than the number listed, run `pending` again and continue. A longer period appears only after its shorter ones are saved. Stop after 4 rounds and say how many are left.
 
-## 3. Commit
+## 3. Log
 
-Skip this if nothing was saved.
+Skip this if nothing was saved. Otherwise log the session in one command:
 
-1. If `hasOrigin` is true, run `git -C "<notebook>" pull --ff-only`. If it fails, carry on locally and skip the push.
-2. `git -C "<notebook>" add -- progress`, then `git -C "<notebook>" commit -m "Recap: <first period> to <last period>" -- progress`.
-3. If `hasOrigin` is true, push `main` to `origin`. Never force-push. If it fails, keep the local commit.
+`node "${CLAUDE_PLUGIN_ROOT}/scripts/progress.mjs" log recap "<summary>" "Briefs=<period>, <period>, ..."`
 
-Write the notebook path literally in every command: no shell variables, no `cd`.
+The summary is one line, such as `Summed up 2026-11-w4 and 2026-11.` It writes the entry with its key and makes a local commit of the notebook files only. Nothing is pushed: whether the notebook is ever published is the learner's choice. Inside each text, use no double quotes, `$`, backticks or backslashes; use single quotes instead.
 
 ## 4. Show
 
@@ -65,4 +63,4 @@ The learner reads this in a terminal, in their second language:
 - `**Next focus**` in one line.
 - One sentence per bullet. No tables. A blank line between parts.
 
-End with one line: the briefs saved this time and whether they were committed and pushed. Report any step that did not happen.
+End with one line: the briefs saved this time, and the session key and commit the script printed. Report any step that did not happen.

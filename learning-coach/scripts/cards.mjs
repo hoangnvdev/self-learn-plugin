@@ -1,5 +1,5 @@
 import { deepFreeze } from './lib/deepFreeze.mjs';
-import { checkHasOrigin, getDeckPath, locateNotebook, readDeck, writeDeck } from './lib/notebook.mjs';
+import { getDeckPath, locateNotebook, readDeck, writeDeck } from './lib/notebook.mjs';
 import { addCards, applyGrades, getCardId, getDueCards, getLocalToday, getNextDueDate } from './lib/schedule.mjs';
 
 const DEFAULT_LIMIT = 10;
@@ -36,7 +36,6 @@ const listDue = (notebook, deck, today, [limitText]) => {
     const dueCards = getDueCards(deck.cards, today);
     return {
         notebook,
-        hasOrigin: checkHasOrigin(notebook),
         today,
         totalCards: deck.cards.length,
         dueCount: dueCards.length,
@@ -74,7 +73,6 @@ const addNewCards = (notebook, deck, today, args) => {
     if (added.length > 0) writeDeck(getDeckPath(notebook), { ...deck, cards });
     return {
         notebook,
-        hasOrigin: checkHasOrigin(notebook),
         added: added.map(({ back, due }) => ({ back, due })),
         skipped,
         totalCards: cards.length,

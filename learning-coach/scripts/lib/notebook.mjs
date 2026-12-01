@@ -2,11 +2,14 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
+import { deepFreeze } from './deepFreeze.mjs';
 import { validateDeck } from './schedule.mjs';
 
 const DEFAULT_NOTEBOOK = '~/code/self-learn-english';
 const NOTEBOOK_BRANCH = 'main';
 const BOM = '\uFEFF';
+// Only the files the skills write: `profile.md` and anything else the learner changes stay out of these commits.
+const MANAGED_PATHS = deepFreeze(['corrections', 'sessions', 'progress', 'vocab/cards.json']);
 
 const expandHome = (path) => path.replace(/^~(?=$|[\\/])/, () => homedir());
 
@@ -21,7 +24,22 @@ export const readGit = (notebook, ...args) => {
     }
 };
 
-export const checkHasOrigin = (notebook) => readGit(notebook, 'remote', 'get-url', 'origin') !== null;
+const runGit = (notebook, ...args) => {
+    try {
+        return execFileSync('git', ['-C', notebook, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+    } catch (error) {
+        throw new Error(`git ${args[0]} failed: ${String(error.stderr ?? error.message).trim()}`);
+    }
+};
+
+// Commits locally and never pushes: whether the notebook is ever published is the learner's choice.
+export const commitNotebookChanges = (notebook, message) => {
+    const paths = MANAGED_PATHS.filter((path) => existsSync(join(notebook, path)));
+    if (paths.length === 0 || runGit(notebook, 'status', '--porcelain', '--', ...paths) === '') return null;
+    runGit(notebook, 'add', '--', ...paths);
+    runGit(notebook, 'commit', '-q', '-m', message, '--', ...paths);
+    return runGit(notebook, 'rev-parse', '--short', 'HEAD');
+};
 
 // realpath on both sides: Windows short names and symlinks make equal folders look different.
 const checkIsSameFolder = (first, second) =>
