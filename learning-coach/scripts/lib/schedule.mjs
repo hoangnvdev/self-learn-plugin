@@ -36,13 +36,22 @@ export const getNextInterval = (interval, grade) => {
     return INTERVAL_LADDER.find((step) => step > interval) ?? Math.max(interval, LAST_INTERVAL);
 };
 
+const checkIsValidInterval = (interval) => Number.isInteger(interval) && interval >= FIRST_INTERVAL;
+
+const checkIsValidHistoryEntry = (entry) =>
+    Boolean(entry) &&
+    checkIsRealDate(entry.date) &&
+    Object.values(GRADES).includes(entry.grade) &&
+    checkIsValidInterval(entry.interval);
+
 const checkIsValidCard = (card) =>
     Boolean(card) &&
     typeof card.front === 'string' &&
     typeof card.back === 'string' &&
     checkIsRealDate(card.due) &&
-    Number.isInteger(card.interval) &&
-    card.interval >= FIRST_INTERVAL;
+    checkIsValidInterval(card.interval) &&
+    (card.added === undefined || checkIsRealDate(card.added)) &&
+    (card.history === undefined || (Array.isArray(card.history) && card.history.every(checkIsValidHistoryEntry)));
 
 export const validateDeck = (deck) => {
     if (!Array.isArray(deck?.cards)) throw new Error('cards.json must be an object with a "cards" array.');
@@ -50,7 +59,7 @@ export const validateDeck = (deck) => {
     deck.cards.forEach((card, index) => {
         if (!checkIsValidCard(card)) {
             throw new Error(
-                `Card ${index + 1} needs text "front" and "back", a real "due" date (YYYY-MM-DD) and a whole "interval" of 1 or more.`,
+                `Card ${index + 1} needs text "front" and "back", a real "due" date (YYYY-MM-DD), a whole "interval" of 1 or more. "added", if present, must be a real date, and "history", if present, must be a list of { date, grade, interval } entries.`,
             );
         }
         const id = getCardId(card);
@@ -65,6 +74,44 @@ export const getDueCards = (cards, today) =>
 export const getNextDueDate = (cards, today) =>
     cards.map((card) => card.due).filter((due) => due > today).sort()[0] ?? null;
 
+const NEW_CARD_EASE = 2.5;
+export const NEW_CARDS_PER_DAY = 2;
+
+// Counts cards graded `again` as well as new ones, not only new ones: both cost the learner the same review time that day.
+const countFirstStepCards = (cards, date) =>
+    cards.filter((card) => card.due === date && card.interval === FIRST_INTERVAL).length;
+
+const findFirstDueDate = (cards, today) => {
+    let date = addDays(today, FIRST_INTERVAL);
+    while (countFirstStepCards(cards, date) >= NEW_CARDS_PER_DAY) date = addDays(date, 1);
+    return date;
+};
+
+const checkHasText = (value) => typeof value === 'string' && value.trim() !== '';
+
+export const addCards = (cards, newCards, today) => {
+    newCards.forEach((card, index) => {
+        if (![card.front, card.back, card.example].every(checkHasText)) {
+            throw new Error(`New card ${index + 1} needs a non-empty front, back and example.`);
+        }
+    });
+    const knownIds = new Set(cards.map(getCardId));
+    const added = [];
+    const skipped = [];
+    for (const { front, back, example } of newCards) {
+        const card = { front: front.trim(), back: back.trim(), example: example.trim() };
+        const id = getCardId(card);
+        if (knownIds.has(id)) {
+            skipped.push(card.back);
+            continue;
+        }
+        knownIds.add(id);
+        const due = findFirstDueDate([...cards, ...added], today);
+        added.push({ ...card, due, interval: FIRST_INTERVAL, ease: NEW_CARD_EASE, added: today, history: [] });
+    }
+    return { cards: [...cards, ...added], added, skipped };
+};
+
 export const applyGrades = (cards, grades, today) => {
     const dueIds = new Set(getDueCards(cards, today).map(getCardId));
     const validGrades = Object.values(GRADES);
@@ -77,6 +124,7 @@ export const applyGrades = (cards, grades, today) => {
         const grade = grades.get(getCardId(card));
         if (!grade) return card;
         const interval = getNextInterval(card.interval, grade);
-        return { ...card, interval, due: addDays(today, interval) };
+        const history = [...(card.history ?? []), { date: today, grade, interval }];
+        return { ...card, interval, due: addDays(today, interval), history };
     });
 };

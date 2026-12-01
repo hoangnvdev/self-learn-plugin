@@ -1,31 +1,98 @@
 # self-learn-plugin
 
-`learning-coach` is a Claude Code plugin for busy software engineers. It helps you improve your English at work and learn software ideas in sessions of about 5 minutes, and saves your progress to a personal notebook repo.
+`learning-coach` is a Claude Code plugin for busy software engineers. It runs short learning sessions (about 5 minutes) built around your real work:
 
-It is in early use: the skills work, but details may change.
+- It improves the English in the text you write at work.
+- It teaches one small software idea at a time.
+- It saves your progress to your own private Git repo, the "notebook", so it carries over between sessions and devices.
+
+Version 0.4.0. It is in early use: the author has been trying it daily since 2026-11-25. The skills work, but details may change.
 
 ## Skills
 
 | Command | What it does |
 |---|---|
-| `/learning-coach:english-at-work <text>` | Improves a PR description, commit message, Slack message or email, explains why, logs the correction and creates review cards |
-| `/learning-coach:spaced-review [number]` | Quizzes you on the cards that are due |
-| `/learning-coach:daily [topic]` | Runs a short session: up to 3 cards, 1 software idea and 1 English drill |
+| `/learning-coach:english-at-work <text>` | Improves a PR description, commit message, Slack message, email or spoken report. Logs the correction and adds 1 review card |
+| `/learning-coach:spaced-review [number]` | Quizzes you on the cards that are due, 5 by default |
+| `/learning-coach:daily [topic]` | A 5-minute session: up to 3 due cards, 1 software idea and 1 English drill |
+| `/learning-coach:vocab [topic]` | Teaches 3 natural phrases from a work scenario. The phrases you keep become cards |
+| `/learning-coach:recap [level]` | Writes progress briefs for finished weeks, months, quarters and years, then shows one level: `week` (default), `month`, `quarter` or `year` |
 
-Skills run only when you type the command.
+Type these commands in Claude's prompt box. Skills run only when you type the command, so they add nothing to your normal work sessions.
+
+All situations come from your own work. The skills read `profile.md` in your notebook (your role, stack and weak spots) and your recent progress.
+
+### english-at-work
+
+You can pass the text itself, `my last commit message`, or `this PR description`. The reply has these parts:
+
+- **Improved**: the new text in a code block, ready to copy. The skill never changes your commit, PR or message.
+- **Read aloud**: only for text you will say out loud, such as a stand-up update. It marks pauses (`/` short, `//` long), one focus word per group, the voice going up (`↗`) or down (`↘`), and the stress in long words.
+- **Why**: 1–3 short notes, each with a tag: 🔴 Grammar, 🟠 Spelling, 🟡 Clarity, 🔵 Tone. 🟢 Natural marks what you already wrote well.
+- **Remember**: one phrase to reuse. It becomes a card.
+
+Example:
+
+```
+❯ /learning-coach:english-at-work Please help me to check this issue, it block the release.
+```
+
+### daily
+
+The drill changes each day between five types:
+
+- `explain`: describe a problem, its cause and the fix.
+- `translate`: say a sentence from your first language the natural way. Only if `profile.md` names a first language.
+- `reply`: answer a teammate's message or review comment.
+- `join`: join short sentences into one.
+- `rewrite`: fix one of your own past sentences again.
+
+## How it works
+
+### Review schedule
+
+- Cards come back after 1, 3, 7, 14, 30 and then 60 days.
+- `good` moves a card to the next step. `hard` repeats the same step. `again` sends it back to 1 day.
+- At most 2 new cards first come due on the same day, so daily reviews stay small.
+- A script sets all dates, so the model never edits card files or does date sums.
+
+### Progress briefs
+
+`recap` writes one short brief per finished period:
+
+- A week is summed up from its corrections, a month from its weeks, a quarter from its months, a year from its quarters.
+- Weeks are days 1–7, 8–14, 15–21 and 22 to the end of the month. Every week stays inside one month.
+- Each brief has **Numbers** (counted by a script), **Best**, **Needs work**, **Phrases** and **Next focus** (written by the model).
+- A brief is saved only after its period ends, and is never rewritten.
+- `daily` and `vocab` read the newest briefs instead of every past correction, so sessions stay fast after months of use.
+
+### Notebook
+
+The notebook is a separate Git repo. By default it is `~/code/self-learn-english`. To use another folder, set the `LEARNING_NOTEBOOK` environment variable to its path.
+
+```
+self-learn-english/
+├── profile.md               your goals, English level, stack, weak spots
+├── corrections/2026-12.md   one file per month, entries are only added
+├── vocab/cards.json         review cards
+└── progress/                briefs, such as 2026-12-w1.md, 2026-12.md, 2026-Q4.md, 2026.md
+```
+
+- The skills commit to `main`. They push only if the notebook has an `origin` remote, and they never force-push.
+- If the notebook is missing, not a Git repo, or not on `main`, the skills stop and tell you. They do not create or repair it.
 
 ## Requirements
 
 - Claude Code
-- Node.js 18 or later
+- Node.js 18 or later (the scripts have no dependencies)
 - Git
-- GitHub CLI (`gh`), only for `english-at-work` on "this PR description"
+- GitHub CLI (`gh`), only for `english-at-work` with `this PR description`
 
 ## Set up
 
 ### 1. Create a notebook
 
-The notebook is a separate Git repo on the `main` branch:
+Run in a shell (bash, or Git Bash on Windows):
 
 ```bash
 git init -b main ~/code/self-learn-english
@@ -36,26 +103,49 @@ git -C ~/code/self-learn-english add .
 git -C ~/code/self-learn-english commit -m "Create notebook"
 ```
 
-On Windows, run these commands in Git Bash. Describe your goals, English level and tech stack in `profile.md`.
+Then write your goals, English level, tech stack and weak spots in `profile.md`. The more it says about your work, the closer the scenarios and drills are to your real day.
 
-To keep the notebook elsewhere, set the `LEARNING_NOTEBOOK` environment variable to its path.
+To sync between devices, add a **private** remote as `origin`.
 
 ### 2. Install the plugin
 
-Clone this repo, then run from its root:
+Clone this repo. Then run from its root, in a shell (PowerShell or bash):
 
 ```bash
 claude plugin marketplace add ./
 claude plugin install learning-coach@self-learn
 ```
 
-Keep the clone where it is: the plugin loads from that folder.
+Start a new Claude Code session, then try `/learning-coach:daily` in the prompt box.
+
+- The install is a copy in `~/.claude/plugins/cache/self-learn/learning-coach/<version>/`. Editing the clone does not change it.
+- Keep the clone where it is: moving or renaming it breaks the marketplace.
+
+### Update
+
+Pull the new version of this repo, then run in a shell:
+
+```bash
+claude plugin update learning-coach@self-learn
+```
+
+Start a new session to load it.
+
+### Uninstall
+
+Run in a shell:
+
+```bash
+claude plugin uninstall learning-coach@self-learn
+claude plugin marketplace remove self-learn
+```
 
 ## Privacy
 
-The notebook stores text from your work. `english-at-work` is told to replace names, customers, internal URLs, ticket numbers and credentials with placeholders, but check what it saves. If the notebook has an `origin` remote, the skills push to it, so keep that remote private and follow your company's policy.
+The notebook stores text from your work. Before logging, the skills replace names of people, customers and companies, email addresses, internal URLs, ticket numbers and credentials with placeholders such as `[name]` or `[url]`. Still, check what they save.
 
-To turn the plugin off in a repo, add this to its `.claude/settings.local.json`:
+- Keep the notebook private, and follow your company's policy on work text.
+- To turn the plugin off in a sensitive repo, add this to that repo's `.claude/settings.local.json`:
 
 ```json
 { "enabledPlugins": { "learning-coach@self-learn": false } }
@@ -63,12 +153,44 @@ To turn the plugin off in a repo, add this to its `.claude/settings.local.json`:
 
 ## Develop
 
+```
+learning-coach/
+├── .claude-plugin/plugin.json   name and version
+├── skills/                      one folder per skill, with SKILL.md
+└── scripts/
+    ├── cards.mjs                due, grade, add: reads and writes review cards
+    ├── progress.mjs             context, pending, save, show: progress briefs
+    ├── lib/                     shared code
+    └── test/                    tests
+```
+
+The marketplace file is `.claude-plugin/marketplace.json` at the repo root.
+
+Run the tests and check the plugin, in a shell:
+
 ```bash
 node --test learning-coach/scripts/test/*.test.mjs
 claude plugin validate ./learning-coach --strict
 ```
 
-Apply edits with `/reload-plugins` or a new session.
+To try an edit without installing, start Claude Code with the local folder, then use `/reload-plugins` in the prompt box after each change:
+
+```bash
+claude --plugin-dir ./learning-coach
+```
+
+To ship an edit to the installed plugin: bump `version` in `learning-coach/.claude-plugin/plugin.json`, run `claude plugin update learning-coach@self-learn`, and start a new session.
+
+Skill output uses plain Markdown and emoji only, so the plugin can later work in other agents too.
+
+## Status and plans
+
+- **Phase 1, personal skills:** built, in a 1–2 week trial since 2026-11-25.
+- **Phase 2, state and agents** (gap assessment, tutor, code katas, curriculum and examiner agents): not started.
+- **Phase 3, package** (settings for each user, such as the notebook path): not started.
+- **Phase 4, share with a team:** not started.
+
+Open questions: support for agents other than Claude Code, and how each user sets the notebook path.
 
 - [Agreed design](docs/CONTEXT.md)
 - [Usage and decisions](docs/STATUS.md)

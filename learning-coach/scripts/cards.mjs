@@ -1,70 +1,11 @@
-import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { join, relative, resolve } from 'node:path';
 import { deepFreeze } from './lib/deepFreeze.mjs';
-import {
-    applyGrades,
-    getCardId,
-    getDueCards,
-    getLocalToday,
-    getNextDueDate,
-    validateDeck,
-} from './lib/schedule.mjs';
+import { checkHasOrigin, getDeckPath, locateNotebook, readDeck, writeDeck } from './lib/notebook.mjs';
+import { addCards, applyGrades, getCardId, getDueCards, getLocalToday, getNextDueDate } from './lib/schedule.mjs';
 
-const DEFAULT_NOTEBOOK = '~/code/self-learn-english';
-const NOTEBOOK_BRANCH = 'main';
 const DEFAULT_LIMIT = 10;
-const BOM = '﻿';
-const USAGE = 'Usage: cards.mjs due [limit] | cards.mjs grade <id>=<again|hard|good> ...';
-
-const expandHome = (path) => path.replace(/^~(?=$|[\\/])/, () => homedir());
-
-const readGit = (notebook, ...args) => {
-    try {
-        return execFileSync('git', ['-C', notebook, ...args], {
-            encoding: 'utf8',
-            stdio: ['ignore', 'pipe', 'ignore'],
-        }).trim();
-    } catch {
-        return null;
-    }
-};
-
-// realpath on both sides: Windows short names and symlinks make equal folders look different.
-const checkIsSameFolder = (first, second) =>
-    relative(realpathSync.native(first), realpathSync.native(second)) === '';
-
-const locateNotebook = () => {
-    const notebook = resolve(expandHome(process.env.LEARNING_NOTEBOOK || DEFAULT_NOTEBOOK));
-    if (!existsSync(notebook)) throw new Error(`Notebook not found: ${notebook}`);
-    const root = readGit(notebook, 'rev-parse', '--show-toplevel');
-    if (!root || !checkIsSameFolder(root, notebook)) {
-        throw new Error(`Notebook is not the root of a git repo: ${notebook}`);
-    }
-    const branch = readGit(notebook, 'branch', '--show-current');
-    if (branch !== NOTEBOOK_BRANCH) {
-        throw new Error(`Notebook is on "${branch}", not "${NOTEBOOK_BRANCH}": ${notebook}`);
-    }
-    return notebook;
-};
-
-const getDeckPath = (notebook) => join(notebook, 'vocab', 'cards.json');
-
-const readDeck = (deckPath) => {
-    if (!existsSync(deckPath)) return { cards: [] };
-    const text = readFileSync(deckPath, 'utf8');
-    const deck = JSON.parse(text.startsWith(BOM) ? text.slice(BOM.length) : text);
-    validateDeck(deck);
-    return deck;
-};
-
-// Write to a temporary file and rename, so an interrupted run cannot leave a half-written deck.
-const writeDeck = (deckPath, deck) => {
-    const temporaryPath = `${deckPath}.tmp`;
-    writeFileSync(temporaryPath, `${JSON.stringify(deck, null, 2)}\n`);
-    renameSync(temporaryPath, deckPath);
-};
+const CARD_FIELD_COUNT = 3;
+const USAGE =
+    'Usage: cards.mjs due [limit] | cards.mjs grade <id>=<again|hard|good> ... | cards.mjs add <front> <back> <example> ...';
 
 const parseLimit = (text) => {
     const limit = text === undefined ? DEFAULT_LIMIT : Number(text);
@@ -95,7 +36,7 @@ const listDue = (notebook, deck, today, [limitText]) => {
     const dueCards = getDueCards(deck.cards, today);
     return {
         notebook,
-        hasOrigin: readGit(notebook, 'remote', 'get-url', 'origin') !== null,
+        hasOrigin: checkHasOrigin(notebook),
         today,
         totalCards: deck.cards.length,
         dueCount: dueCards.length,
@@ -118,7 +59,29 @@ const gradeCards = (notebook, deck, today, args) => {
     };
 };
 
-const COMMANDS = deepFreeze({ due: listDue, grade: gradeCards });
+const parseNewCards = (args) => {
+    if (args.length === 0 || args.length % CARD_FIELD_COUNT !== 0) throw new Error(USAGE);
+    const newCards = [];
+    for (let start = 0; start < args.length; start += CARD_FIELD_COUNT) {
+        const [front, back, example] = args.slice(start, start + CARD_FIELD_COUNT);
+        newCards.push({ front, back, example });
+    }
+    return newCards;
+};
+
+const addNewCards = (notebook, deck, today, args) => {
+    const { cards, added, skipped } = addCards(deck.cards, parseNewCards(args), today);
+    if (added.length > 0) writeDeck(getDeckPath(notebook), { ...deck, cards });
+    return {
+        notebook,
+        hasOrigin: checkHasOrigin(notebook),
+        added: added.map(({ back, due }) => ({ back, due })),
+        skipped,
+        totalCards: cards.length,
+    };
+};
+
+const COMMANDS = deepFreeze({ due: listDue, grade: gradeCards, add: addNewCards });
 
 const runCommand = ([command = '', ...args]) => {
     if (!Object.hasOwn(COMMANDS, command)) throw new Error(USAGE);
