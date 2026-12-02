@@ -9,6 +9,8 @@ Last updated: 2026-11-25. [CONTEXT.md](CONTEXT.md) is the agreed design; this fi
 | `/learning-coach:english-at-work <text>` | Correct work text, log it, create cards |
 | `/learning-coach:spaced-review [number]` | Review due cards |
 | `/learning-coach:daily [topic]` | 5 minutes: up to 3 cards, 1 idea, 1 drill |
+| `/learning-coach:vocab [topic]` | Learn 3 new phrases from a work scenario; they become cards |
+| `/learning-coach:recap [level]` | Write the missing progress briefs in `progress/`, then show one level: week (default), month, quarter or year |
 
 The notebook is `LEARNING_NOTEBOOK` if set, otherwise `~/code/self-learn-english`. The card script needs Node.js and Git.
 
@@ -20,7 +22,7 @@ To turn the plugin off in a sensitive repo, put this in its `.claude/settings.lo
 
 ## Develop
 
-The plugin loads in place from this folder, so edits apply at the next session, or after `/reload-plugins`. Moving or renaming the folder breaks the install.
+The installed plugin is a copy in `~/.claude/plugins/cache/self-learn/learning-coach/<version>/`, not this folder. To ship an edit, bump `version` in `plugin.json`, run `claude plugin update learning-coach@self-learn`, then start a new session. Use `claude --plugin-dir ./learning-coach` to try an edit before that. Moving or renaming the folder breaks the marketplace.
 
 ```bash
 node --test learning-coach/scripts/test/*.test.mjs
@@ -41,9 +43,18 @@ claude plugin marketplace remove self-learn
 | Plugin in `learning-coach/`, marketplace at the repo root | Matches `--plugin-dir ./learning-coach`; the marketplace file must be at the root of the repo people add |
 | Local marketplace in phase 1, not phase 3 | A user-scope install needs one |
 | Review ladder of 1, 3, 7, 14, 30, 60 days | Simple and predictable. `good` moves up, `hard` repeats, `again` returns to 1 day. `ease` is kept unused, so SM-2 remains possible |
-| A script sets dates and edits cards during reviews | Models make mistakes with date arithmetic and JSON |
+| A script sets dates and edits cards, in reviews and when adding cards (`cards.mjs add`) | Models make mistakes with date arithmetic and JSON |
 | Notebook format is inside `english-at-work/SKILL.md` | Reading a separate plugin file asked for permission and blocked logging |
-| `daily` records ideas in commit messages (`Daily: ...`) | Avoids repeats without another file |
+| Daily load kept small: `cards.mjs add` lets at most 2 one-day cards fall on a date, `spaced-review` asks 5 by default, `english-at-work` adds 1 card per text, `vocab` teaches 3 phrases | The ladder brings every card back several times, so 2 new cards a day settle at about 6 reviews a day and batches land on one day (seen 2026-12-01) |
+| `english-at-work` "Read aloud": `/` and `//` between thought groups, one focus word per group in `inline code` (coloured), `↗` on non-final groups and `↘` on final ones, no pause before a defining clause | Standard pronunciation teaching, checked 2026-12-01: Gilbert's prosody pyramid (*Clear Speech*), Baruch *Tools for Clear Speech*, Cruttenden on non-final rises, slash marking (ERIC ED397638). `\|` was misread as "I"; `__` looked too spacey |
+| `daily` rotates five drill types, recorded as a `Drill:` field in its session entry | Keeps the drill varied |
+| `vocab` is a new skill, not in CONTEXT.md; cards are added through `cards.mjs add` | The user asked for new vocabulary from scenarios on 2026-11-30; the script dates cards so the model does not write JSON |
+| Progress briefs in `progress/`: week from its corrections, month from its weeks, quarter from its months, year from its quarters. `progress.mjs` finds missing ones, counts the numbers and saves; the model writes best, needs work, phrases and next focus. `daily` and `vocab` read the newest briefs and only the corrections after the last week, not `corrections/` | A year of corrections would be too much to read each session, and the old ones were never used (user, 2026-12-01). Counts by script so they are exact; a brief is saved only for a finished period and never rewritten |
+| Weeks are days 1–7, 8–14, 15–21 and 22 to the end of each month, not Monday to Sunday | Every week sits inside one month, so each level rolls up into the next with no overlap |
+| Cards keep `added` and a `history` of grades (`date`, `grade`, `interval`) | Needed to count reviews, `again` and cards that reached 30 days per period. Cards from before 0.4.0 have no history before their first review |
+| `daily` records ideas in its session entry (`Idea:`), `vocab` its scenario (`Scenario:`) | Avoids repeats. Until 0.5.0 they lived in commit messages, read with `git log` |
+| Notebook is local: every skill ends with `progress.mjs log`, which writes the entry and makes one local commit of `corrections/`, `sessions/`, `progress/` and `vocab/cards.json`. No skill pulls or pushes | The user wants the learning journey to stay local; publishing the notebook is the learner's choice (2026-12-01). One tested commit path replaces nine commit commands in the skills, which caused most notebook bugs |
+| Keys `YYYY-MM-DD#cNN` (corrections) and `YYYY-MM-DD#sNN` (sessions), number padded to 2 digits; every entry has a `Summary:` line | The notebook should read like a document. Date first so keys group and filter by day (user, 2026-12-01). The script adds correction keys, because work text may hold quotes and backticks that cannot go through command arguments |
 | Sensitive details become placeholders before logging | The notebook holds work text |
 
 ## Differences from CONTEXT.md section 3

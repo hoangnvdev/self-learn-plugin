@@ -3,7 +3,7 @@ name: english-at-work
 description: Improve the English in a PR description, commit message, Slack message or email, explain why, and log the correction to the learning notebook.
 argument-hint: "[text | my last commit message | this PR description]"
 disable-model-invocation: true
-allowed-tools: Bash(printenv LEARNING_NOTEBOOK) Bash(true)
+allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" *) Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/progress.mjs" *)
 ---
 
 # English at work
@@ -33,30 +33,54 @@ The learner must see this reply. Write it in full as visible text before any not
 
 The rewritten text in a code block, ready to copy.
 
+**Read aloud**
+
+Only when the text will be spoken (a stand-up, a sync or status report, a demo, meeting notes) or the learner asks for "read aloud". Skip it for commits, PRs, Slack and email. The same words as the improved text, outside a code block, marked for speaking:
+
+- `/` a short pause between thought groups; `//` a long pause at the end of a sentence or a change of topic. Start a new line after each `//`. A thought group is about 4–8 words that make one idea: pause after an opening phrase, before a new clause and between list items. Never pause inside a group: not between a verb and its object, and not before a defining clause ("the logic that links …" stays together). Most sentences need one or two `/`, not more.
+- Exactly one focus word per thought group, in `inline code` so it shows in colour: the word that carries the new information, usually the last content word in the group. Mark an earlier word only for a contrast. Never mark small words such as the, to, of, that. No bold in this part.
+- An arrow right after each focus word, for where the voice goes on it: `↗` in a group that is not the last in its sentence (an opening phrase, a list item but the last, a clause that goes on) and at the end of a yes/no question; `↘` in the last group of a statement, on the last list item and at the end of a wh- question.
+
+After the marked text, one line: `Tip: say the highlighted words long and clear, and the small words between them short and quick.`
+
+Then one line, `Word stress:`, with 2–3 long words from the text whose stress is easy to get wrong, split into syllables with the stressed one in capitals: `VI-su-a-lize · se-CU-ri-ty`. Leave the line out if no word needs it.
+
 **Why**
 
-- 1–3 notes, most useful first. Each names its type (grammar, tone or clarity), quotes the original words and the new words, and gives the reason in one sentence.
+- 1–3 notes, most useful first. Each note is three short lines:
+
+  ```
+  - 🔴 **Grammar**: one-sentence reason
+    Before: the team `is` mostly `focus` on
+    After: the team `has` mainly `focused` on
+  ```
+
+  Start each note with one coloured tag: `🔴 **Grammar**` for a real error, `🟠 **Spelling**` for a typo, `🟡 **Clarity**` for unclear or ambiguous wording, `🔵 **Tone**` for politeness or register. After the notes, add at most one line `🟢 **Natural**: …` naming what the learner already wrote well, if anything stands out. Quote only the few words around the change, at most about 6, without quotation marks. In both lines, put every word that differs in `inline code`, which the terminal shows in colour; leave the unchanged words plain. Never put the before and after words inside the reason sentence.
 
 **Remember**
 
-- 1–2 reusable phrases, each with a short new example sentence. Choose phrases that will work in other messages, not jargon tied to this one.
+- The single most useful reusable phrase, on its own bullet, with a short new example sentence on the next line as a `>` quote. Choose one that will work in other messages, not jargon tied to this one. It becomes one card, so the daily reviews stay short.
+
+Leave a blank line between the three parts. No tables, and no paragraphs longer than 2 sentences: the learner reads this in a terminal, in their second language.
 
 If the text is already good, say so, give at most one optional improvement, and skip "Remember" if nothing is worth learning. Do not invent mistakes. Separate real errors from style preferences.
 
 ## 3. Log it
 
-Start only after the full reply from section 2 is visible to the learner. Log what that reply says, once per submitted text. Skip logging if nothing needed correcting, or if the learner asked not to log. Follow-up questions about a correction are not new corrections.
+Start only after the full reply from section 2 is visible to the learner. Log what that reply says, once per submitted text, leaving out "Read aloud". Skip logging if nothing needed correcting, or if the learner asked not to log. Follow-up questions about a correction are not new corrections.
 
-1. Notebook path: run `printenv LEARNING_NOTEBOOK || true` with the Bash tool, as its own command. If it prints nothing, use `~/code/self-learn-english`. Expand `~` to the home directory.
-2. Check the notebook in one separate command that only reads: `test -d "<notebook>" && git -C "<notebook>" rev-parse --show-toplevel && git -C "<notebook>" branch --show-current || true`. Wait for the result before running anything else on the notebook. If the directory is missing, is not the root of its own git repo, or is not on `main`, log nothing: say so in one line, with the path and the reason, and stop. Do not create the repo, switch branches or write anywhere else.
-3. If the repo has an `origin` remote, run `git pull --ff-only` there. If it fails, carry on locally and skip the push in step 6.
-4. Append the correction and add the phrases as described under "Notebook format".
-5. Commit only those two files, with the message `Log English correction`. Leave any other changes in the notebook alone.
-6. Push `main` to `origin` if there is one. Never force-push. If the push fails, keep the local commit and say so.
+1. Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/progress.mjs" where` with the Bash tool, as its own command. It returns `notebook`, `today` and `correctionsFile`. If it fails (no notebook, not a git repo, not on `main`), log nothing: show its message in one line and stop. Do not create or repair the notebook.
+2. Append the correction to `correctionsFile` in that `notebook`, as described under "Notebook format". Its heading has the date `today` and no key: the script adds the key.
+3. Add the "Remember" phrase as a card. It dates and schedules it, and skips phrases already in the deck: never edit `cards.json` yourself.
 
-Run git against the notebook with `git -C "<notebook>"`, so the current work repo is never touched. Write the path literally in every command: no shell variables, no `cd`.
+   `node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" add "<front>" "<back>" "<example>"`
 
-Finish with one line saying what was saved, for example: `Logged to corrections/2026-01.md, 2 cards added, pushed.` Report any step that did not happen.
+   Inside each text, use no double quotes, `$`, backticks or backslashes; use single quotes instead. If it fails, show its message in one line and still log the correction.
+4. Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/progress.mjs" log correction`. It gives today's new entry its key, such as `2026-12-01#c03`, and makes a local commit of the notebook files only. Nothing is pushed: whether the notebook is ever published is the learner's choice. If it says a `Summary:` line is missing, add it under that heading and run it once more.
+
+Write the notebook path literally: no shell variables, no `cd`. Never run git in the notebook yourself.
+
+Finish with one line saying what was saved, for example: `Logged 2026-01-15#c02 to corrections/2026-01.md, 1 card added (first due 2026-01-16), saved locally.` Report any step that did not happen.
 
 ## Notebook format
 
@@ -68,10 +92,12 @@ The notebook holds work text outside the work repo. In everything logged, includ
 
 ### corrections/YYYY-MM.md
 
-Append to the current month's file. Create it with the heading `# Corrections YYYY-MM` if it does not exist. Never rewrite earlier entries.
+Append to the current month's file. Create it with the heading `# Corrections YYYY-MM` if it does not exist. Never rewrite earlier entries. Write the heading as `## <today> · <kind of text>` with no key, then a `Summary:` line: one sentence on what this correction teaches, readable on its own.
 
 ```markdown
-## YYYY-MM-DD: Slack message
+## YYYY-MM-DD · Slack message
+
+Summary: Asked for a review as a question instead of an order.
 
 **Original**
 
@@ -90,36 +116,14 @@ Append to the current month's file. Create it with the heading `# Corrections YY
 - take a look at
 ```
 
-### vocab/cards.json
+Start each "Why" line with `Grammar:`, `Spelling:`, `Clarity:` or `Tone:`, as in the reply: `recap` counts them.
 
-A JSON object with a `cards` array:
+### Cards
 
-```json
-{
-  "cards": [
-    {
-      "front": "Ask a teammate, politely, to check something",
-      "back": "Could you take a look at …?",
-      "example": "Could you take a look at my PR when you have time?",
-      "due": "2026-01-16",
-      "interval": 1,
-      "ease": 2.5
-    }
-  ]
-}
-```
+The "Remember" phrase becomes one card, added with `cards.mjs add` (step 5). The script writes `vocab/cards.json`, sets the dates (at most 2 new cards first due on one day) and skips phrases already in the deck.
 
-| Field | Meaning |
+| Field | Rule |
 |---|---|
-| `front` | The situation or meaning, as a prompt that does not contain the answer |
-| `back` | The phrase to recall |
-| `example` | A natural sentence using the phrase |
-| `due` | Next review date, `YYYY-MM-DD` |
-| `interval` | Days until the next review |
-| `ease` | Review ease factor |
-
-- New cards start with `due` set to tomorrow, `interval` 1 and `ease` 2.5.
-- If the file does not exist, create it with the new cards.
-- If a card with the same `back` already exists (ignoring case and punctuation), do not add another and do not change its schedule.
-- Preserve existing cards, unknown fields and the file's structure. If the file documents a different schema, follow that one.
-- If the existing file is not valid JSON, leave it untouched and tell the learner. Still log the correction.
+| `front` | The situation and what to write, such as "Write to a teammate: ask them to check your PR". It never contains the phrase or part of it |
+| `back` | The phrase itself, as the learner would say it, such as "Could you take a look at …?". Not a rule or grammar name. Use `…` for an open part, never a placeholder like `[name]` |
+| `example` | One natural sentence using the phrase |

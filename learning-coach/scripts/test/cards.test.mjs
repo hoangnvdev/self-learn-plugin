@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { deepFreeze } from '../lib/deepFreeze.mjs';
 import {
+    addCards,
     addDays,
     applyGrades,
     getCardId,
@@ -82,14 +83,23 @@ test('applyGrades reschedules from today, keeps other fields and rejects a repea
     const card = buildCard('a', { due: '2026-11-01', source: 'x' });
     const grades = new Map([[getCardId(card), 'good']]);
     const [updated] = applyGrades([card], grades, TODAY);
-    assert.deepEqual(updated, { ...card, interval: 3, due: '2026-11-28' });
+    const history = [{ date: TODAY, grade: 'good', interval: 3 }];
+    assert.deepEqual(updated, { ...card, interval: 3, due: '2026-11-28', history });
     assert.throws(() => applyGrades([updated], grades, TODAY), /No due card/);
+    const later = applyGrades([{ ...updated, due: TODAY }], new Map([[getCardId(card), 'again']]), TODAY)[0];
+    assert.deepEqual(later.history.map((entry) => entry.grade), ['good', 'again']);
 });
 
 test('validateDeck rejects bad dates, bad intervals and repeated phrases', () => {
     assert.throws(() => validateDeck([]), /"cards" array/);
     assert.throws(() => validateDeck({ cards: [buildCard('a', { due: '2026-02-30' })] }), /Card 1/);
     assert.throws(() => validateDeck({ cards: [buildCard('a', { interval: '1' })] }), /Card 1/);
+    assert.throws(() => validateDeck({ cards: [buildCard('a', { history: {} })] }), /Card 1/);
+    assert.throws(() => validateDeck({ cards: [buildCard('a', { history: [null] })] }), /Card 1/);
+    assert.throws(() => validateDeck({ cards: [buildCard('a', { history: [{ grade: 'good', interval: 1 }] })] }), /Card 1/);
+    assert.throws(() => validateDeck({ cards: [buildCard('a', { history: [{ date: '2026-11-25', grade: 'easy', interval: 1 }] })] }), /Card 1/);
+    assert.throws(() => validateDeck({ cards: [buildCard('a', { added: 'yesterday' })] }), /Card 1/);
+    assert.doesNotThrow(() => validateDeck({ cards: [buildCard('a', { added: TODAY, history: [{ date: TODAY, grade: 'good', interval: 3 }] })] }));
     assert.throws(() => validateDeck({ cards: [buildCard('Take a look…'), buildCard('take a look')] }), /repeats/);
 });
 
@@ -97,7 +107,6 @@ test('script lists and grades cards, keeping unknown fields', (context) => {
     const notebook = createNotebook(context, [buildCard('a', { due: '2020-01-01' })]);
     const listed = JSON.parse(runScript(notebook, 'due').stdout);
     assert.equal(listed.dueCount, 1);
-    assert.equal(listed.hasOrigin, false);
     assert.equal(runScript(notebook, 'grade', `${listed.cards[0].id}=good`).status, 0);
     const saved = JSON.parse(readCardsFile(notebook));
     assert.equal(saved.note, 'keep');
@@ -118,4 +127,57 @@ test('script refuses a missing notebook, a subfolder and another branch', (conte
     assert.match(runScript(join(notebook, 'none'), 'due').stderr, /not found/);
     assert.match(runScript(join(notebook, 'vocab'), 'due').stderr, /not the root/);
     assert.match(runScript(createNotebook(context, [], 'other'), 'due').stderr, /not "main"/);
+});
+
+test('addCards schedules new cards for tomorrow and skips known phrases', () => {
+    const existing = buildCard('Take a look…');
+    const newCards = [
+        { front: ' f ', back: 'roll back', example: 'We rolled back the release.' },
+        { front: 'f', back: 'take a look', example: 'e' },
+        { front: 'f', back: 'Roll back!', example: 'e' },
+    ];
+    const { cards, added, skipped } = addCards([existing], newCards, TODAY);
+    assert.deepEqual(added, [
+        {
+            front: 'f',
+            back: 'roll back',
+            example: 'We rolled back the release.',
+            due: '2026-11-26',
+            interval: 1,
+            ease: 2.5,
+            added: TODAY,
+            history: [],
+        },
+    ]);
+    assert.deepEqual(skipped, ['take a look', 'Roll back!']);
+    assert.equal(cards.length, 2);
+    assert.throws(() => addCards([], [{ front: 'f', back: ' ', example: 'e' }], TODAY), /New card 1/);
+});
+
+test('script adds cards, keeping unknown fields, and rejects incomplete cards', (context) => {
+    const notebook = createNotebook(context, [buildCard('a')]);
+    const result = runScript(notebook, 'add', 'Say you undo a release', 'roll back', 'We rolled back the release.');
+    assert.equal(result.status, 0);
+    assert.deepEqual(JSON.parse(result.stdout).added.map((card) => card.back), ['roll back']);
+    const saved = JSON.parse(readCardsFile(notebook));
+    assert.equal(saved.note, 'keep');
+    assert.equal(saved.cards.length, 2);
+    const before = readCardsFile(notebook);
+    assert.equal(runScript(notebook, 'add', 'only', 'two').status, 1);
+    assert.equal(readCardsFile(notebook), before);
+});
+
+test('script adds the first card to a notebook with no vocab folder', (context) => {
+    const notebook = createNotebook(context, []);
+    rmSync(join(notebook, 'vocab'), { recursive: true });
+    const result = runScript(notebook, 'add', 'Say you undo a release', 'roll back', 'We rolled back the release.');
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(JSON.parse(readCardsFile(notebook)).cards.length, 1);
+});
+
+test('addCards lets at most two 1-day cards fall on one day', () => {
+    const relearning = buildCard('old', { due: '2026-11-26', interval: 1 });
+    const newCards = ['a', 'b', 'c', 'd'].map((back) => ({ front: 'f', back, example: 'e' }));
+    const { added } = addCards([relearning], newCards, TODAY);
+    assert.deepEqual(added.map((card) => card.due), ['2026-11-26', '2026-11-27', '2026-11-27', '2026-11-28']);
 });
