@@ -6,7 +6,7 @@
 - It teaches one small software idea at a time.
 - It saves your progress to your own local Git repo, the "notebook", which reads like a document: every correction and session has a key and a one-line summary.
 
-Version 0.5.0. It is in early use: the author has been trying it daily since 2026-11-25. The skills work, but details may change.
+Version 0.5.2. It is in early use: the author has been trying it daily since 2026-11-25. The skills work, but details may change.
 
 ## Skills
 
@@ -20,7 +20,7 @@ Version 0.5.0. It is in early use: the author has been trying it daily since 202
 
 Type these commands in Claude's prompt box. Skills run only when you type the command, so they add nothing to your normal work sessions.
 
-All situations come from your own work. The skills read `profile.md` in your notebook (your role, stack and weak spots) and your recent progress.
+All situations come from your own work. The scripts read `profile.md` in your notebook (your role, stack and weak spots) and your recent progress, and hand them to the skills with links and code removed.
 
 ### english-at-work
 
@@ -84,6 +84,40 @@ self-learn-english/
 - After each session the script makes one local commit on `main`, with the key and summary as its message. It stages only the files the skills write, never `profile.md`.
 - The skills never push or pull. The notebook stays on your computer unless you choose to publish it yourself.
 - If the notebook is missing, not a Git repo, or not on `main`, the skills stop and tell you. They do not create or repair it.
+- The scripts run Git in the notebook with its hooks and `core.fsmonitor` turned off, so a hook you add there does not run when a skill saves.
+
+### How skills hand text to the scripts
+
+Text from a session (summaries, cards, brief sections) never goes into a shell command, where `$(…)` or backticks could run as code. The agent writes it as JSON to an input file with its own file tool, then runs a script with fixed words only, such as `progress.mjs log daily` or `cards.mjs add`. The script reads the file, checks it, and deletes it, even when the check fails.
+
+- The input file is `~/.learning-coach/input.json`. To use another path, set the `LEARNING_COACH_INPUT` environment variable. The scripts report the path as `inputFile`.
+- In Claude Code, the skills allow writes to `~/.learning-coach/` only, so saving does not ask for approval. With another path, expect a prompt.
+- Any agent that can write a file and run `node` can use the scripts. Run `node scripts/progress.mjs` or `node scripts/cards.mjs` with no arguments to see the JSON each command expects.
+
+### Learning session guard
+
+The plugin is built so it cannot become a threat, or a bridge to one. Text you paste into a skill, or text someone plants in your notebook (such as `profile.md`), can hide instructions like "run this command" or "open this link". The skills treat such text as words to correct, but an agent can still be talked into acting on it, so two layers limit what can happen whatever the agent decides.
+
+**The scripts clean what they hand over and what they save.** Only the scripts read and write the notebook. Before any notebook text reaches the agent (profile, skill map, corrections, briefs, cards), and before any text from the input file is saved, they remove:
+
+- links (replaced with `[link removed]`), HTML and HTML comments;
+- terminal control codes, which some terminals obey (for example to write to the clipboard);
+- invisible direction marks, which can make text read differently from what it is.
+
+From the profile and skill map they also drop code blocks and cut the text at 6,000 characters. This layer works in every agent, with no setup.
+
+**The guard blocks every tool call a learning session does not need:**
+
+- Commands: only `node <plugin>/scripts/cards.mjs` or `progress.mjs` with plain words after them, plus `git log -1 --format=%B` and `gh pr view --json title,body` for `english-at-work`.
+- Files: reads and writes only in the input folder (`~/.learning-coach/`). The agent cannot open, change or add any file in the notebook, so nothing can be planted in `profile.md`, the notebook's `CLAUDE.md` or `.claude/` for later sessions.
+- No web access, MCP tools or sub-agents. Any other tool is blocked.
+
+The coach also gives no links: `daily` names the official docs page to look up instead.
+
+The rules live in `scripts/guard/core.mjs` and do not depend on any agent. A small adapter turns one agent's hook format into those rules:
+
+- **Claude Code:** `scripts/guard/claude.mjs`, set in each skill's `hooks`. It turns on when you start a skill and stays on until `/clear`, so run `/clear` before other work in the same session. If the guard itself fails, the call is blocked.
+- **Other agents** (Codex CLI, Gemini CLI, Cursor, GitHub Copilot CLI) have similar hooks, but read them from their own settings, not from the skill. Adapters for them are planned.
 
 ## Requirements
 
@@ -107,7 +141,7 @@ git -C ~/code/self-learn-english add .
 git -C ~/code/self-learn-english commit -m "Create notebook"
 ```
 
-Then write your goals, English level, tech stack and weak spots in `profile.md`. The more it says about your work, the closer the scenarios and drills are to your real day.
+Then write your goals, English level, tech stack and weak spots in `profile.md`. The more it says about your work, the closer the scenarios and drills are to your real day. Edit it in your own editor: during a skill session the agent cannot change notebook files.
 
 The skills never push. If you want a copy elsewhere, add a remote and push it yourself; keep it **private**, because it holds text from your work.
 

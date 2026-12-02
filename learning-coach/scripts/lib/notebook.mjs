@@ -11,11 +11,17 @@ const BOM = '\uFEFF';
 // Only the files the skills write: `profile.md` and anything else the learner changes stay out of these commits.
 const MANAGED_PATHS = deepFreeze(['corrections', 'sessions', 'progress', 'vocab/cards.json']);
 
+// The notebook's own hooks and fsmonitor would run with the learner's rights on every save; the user chose to
+// turn them off (2026-12-02), which also skips hooks the learner set up on purpose.
+const SAFE_GIT_OPTIONS = deepFreeze(['-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false']);
+
+const buildGitArgs = (notebook, args) => [...SAFE_GIT_OPTIONS, '-C', notebook, ...args];
+
 const expandHome = (path) => path.replace(/^~(?=$|[\\/])/, () => homedir());
 
 export const readGit = (notebook, ...args) => {
     try {
-        return execFileSync('git', ['-C', notebook, ...args], {
+        return execFileSync('git', buildGitArgs(notebook, args), {
             encoding: 'utf8',
             stdio: ['ignore', 'pipe', 'ignore'],
         }).trim();
@@ -26,7 +32,7 @@ export const readGit = (notebook, ...args) => {
 
 const runGit = (notebook, ...args) => {
     try {
-        return execFileSync('git', ['-C', notebook, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+        return execFileSync('git', buildGitArgs(notebook, args), { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
     } catch (error) {
         throw new Error(`git ${args[0]} failed: ${String(error.stderr ?? error.message).trim()}`);
     }
