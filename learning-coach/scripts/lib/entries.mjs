@@ -99,17 +99,24 @@ export const parseSessions = (text) =>
         fields: Object.fromEntries(lines.map((line) => line.match(FIELD)).filter(Boolean).map((match) => [match[1], match[2].trim()])),
     }));
 
-export const keyNewCorrections = (text, today) => {
-    const lines = text.split(LINE_BREAK);
-    const entries = assignKeys(splitEntries(text), 'correction').filter((entry) => !entry.hasKey && entry.date === today);
-    const missingSummary = entries.filter((entry) => !findSummary(entry.lines)).map((entry) => entry.title);
-    if (missingSummary.length > 0) {
-        throw new Error(`Add a "Summary: …" line under: ${missingSummary.join('; ')}. Nothing was saved.`);
-    }
-    entries.forEach((entry) => {
-        lines[entry.lineIndex] = `## ${entry.key}${HEADING_SEPARATOR}${entry.title}`;
-    });
-    return { text: lines.join('\n'), keys: entries.map((entry) => entry.key) };
+const formatQuote = (text) => text.split(LINE_BREAK).map((line) => (line.trim() === '' ? '>' : `> ${line}`));
+
+const formatSection = (label, lines) => (lines.length > 0 ? ['', `**${label}**`, '', ...lines] : []);
+
+export const appendCorrection = (text, month, date, { kind, summary, original, improved, why, remember }) => {
+    const sameDay = parseCorrections(text).filter((entry) => entry.date === date).length;
+    const key = formatKey(date, 'correction', sameDay + 1);
+    const entry = [
+        `## ${key}${HEADING_SEPARATOR}${kind}`,
+        '',
+        `Summary: ${summary}`,
+        ...formatSection('Original', formatQuote(original)),
+        ...formatSection('Improved', formatQuote(improved)),
+        ...formatSection('Why', why.map((note) => `- ${note}`)),
+        ...formatSection('Remember', remember.map((phrase) => `- ${phrase}`)),
+    ];
+    const base = text.trim() === '' ? `# Corrections ${month}` : text.trimEnd();
+    return { text: `${base}\n\n${entry.join('\n')}\n`, key };
 };
 
 export const appendSession = (text, month, date, { kind, summary, fields }) => {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -41,11 +41,23 @@ const createNotebook = (context, cards, branch = 'main') => {
 
 const readCardsFile = (notebook) => readFileSync(join(notebook, 'vocab', 'cards.json'), 'utf8');
 
+const getInputFile = (notebook) => join(notebook, '.input.json');
+
+const writeInput = (notebook, input) =>
+    writeFileSync(getInputFile(notebook), typeof input === 'string' ? input : JSON.stringify(input));
+
 const runScript = (notebook, ...args) =>
     spawnSync(process.execPath, [SCRIPT, ...args], {
         encoding: 'utf8',
-        env: { ...process.env, LEARNING_NOTEBOOK: notebook },
+        env: { ...process.env, LEARNING_NOTEBOOK: notebook, LEARNING_COACH_INPUT: getInputFile(notebook) },
     });
+
+const ROLL_BACK = deepFreeze({ front: 'Say you undo a release', back: 'roll back', example: 'We rolled back the release.' });
+
+const addViaInput = (notebook, cards) => {
+    writeInput(notebook, { for: 'add', cards });
+    return runScript(notebook, 'add');
+};
 
 test('deepFreeze freezes nested values', () => {
     const value = deepFreeze({ list: [{ id: 1 }] });
@@ -156,23 +168,58 @@ test('addCards schedules new cards for tomorrow and skips known phrases', () => 
 
 test('script adds cards, keeping unknown fields, and rejects incomplete cards', (context) => {
     const notebook = createNotebook(context, [buildCard('a')]);
-    const result = runScript(notebook, 'add', 'Say you undo a release', 'roll back', 'We rolled back the release.');
-    assert.equal(result.status, 0);
+    const result = addViaInput(notebook, [ROLL_BACK]);
+    assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(JSON.parse(result.stdout).added.map((card) => card.back), ['roll back']);
+    assert.equal(existsSync(getInputFile(notebook)), false, 'the input file is removed after use');
     const saved = JSON.parse(readCardsFile(notebook));
     assert.equal(saved.note, 'keep');
     assert.equal(saved.cards.length, 2);
     const before = readCardsFile(notebook);
-    assert.equal(runScript(notebook, 'add', 'only', 'two').status, 1);
+    assert.equal(addViaInput(notebook, [{ front: 'only', back: 'two' }]).status, 1);
+    assert.match(addViaInput(notebook, [{ ...ROLL_BACK, extra: 'x' }]).stderr, /unknown keys: extra/);
     assert.equal(readCardsFile(notebook), before);
 });
 
 test('script adds the first card to a notebook with no vocab folder', (context) => {
     const notebook = createNotebook(context, []);
     rmSync(join(notebook, 'vocab'), { recursive: true });
-    const result = runScript(notebook, 'add', 'Say you undo a release', 'roll back', 'We rolled back the release.');
+    const result = addViaInput(notebook, [ROLL_BACK]);
     assert.equal(result.status, 0, result.stderr);
     assert.equal(JSON.parse(readCardsFile(notebook)).cards.length, 1);
+});
+
+test('script saves shell characters, quotes and new lines in cards literally', (context) => {
+    const notebook = createNotebook(context, []);
+    const card = {
+        front: 'Write it: $(touch PWNED) and `touch PWNED` and $HOME',
+        back: 'it\'s "done" \\ really',
+        example: 'First line;\nsecond line | && done',
+    };
+    const result = addViaInput(notebook, [card]);
+    assert.equal(result.status, 0, result.stderr);
+    const [saved] = JSON.parse(readCardsFile(notebook)).cards;
+    assert.deepEqual({ front: saved.front, back: saved.back, example: saved.example }, card);
+    assert.equal(existsSync(join(notebook, 'PWNED')), false);
+});
+
+test('script takes card text only from a valid input file and always removes it', (context) => {
+    const notebook = createNotebook(context, []);
+    const before = readCardsFile(notebook);
+    const argumentsOnly = runScript(notebook, 'add', ROLL_BACK.front, ROLL_BACK.back, ROLL_BACK.example);
+    assert.match(argumentsOnly.stderr, /No input file/);
+    writeInput(notebook, '{"for": "add", "cards": [');
+    assert.match(runScript(notebook, 'add').stderr, /not valid JSON.*removed/);
+    assert.equal(existsSync(getInputFile(notebook)), false);
+    writeInput(notebook, { for: 'log daily', cards: [ROLL_BACK] });
+    assert.match(runScript(notebook, 'add').stderr, /is for "log daily", not "add"/);
+    writeInput(notebook, { for: 'add', cards: [ROLL_BACK], note: 'x' });
+    assert.match(runScript(notebook, 'add').stderr, /Unknown key in the input file: note/);
+    writeInput(notebook, { for: 'add', cards: [ROLL_BACK] });
+    assert.match(runScript(notebook, 'add', 'extra').stderr, /Usage/);
+    assert.equal(existsSync(getInputFile(notebook)), false);
+    assert.match(addViaInput(notebook, []).stderr, /non-empty list/);
+    assert.equal(readCardsFile(notebook), before);
 });
 
 test('addCards lets at most two 1-day cards fall on one day', () => {

@@ -1,7 +1,16 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { deepFreeze } from './lib/deepFreeze.mjs';
-import { SESSION_KINDS, appendSession, keyNewCorrections, parseCorrections, parseSessions } from './lib/entries.mjs';
+import { checkIsPlainObject, getInputPath, readLines, takeInput } from './lib/input.mjs';
+import { cleanDocument, cleanText, cleanValue } from './lib/clean.mjs';
+import {
+    MISTAKE_TAGS,
+    SESSION_KINDS,
+    appendCorrection,
+    appendSession,
+    parseCorrections,
+    parseSessions,
+} from './lib/entries.mjs';
 import { commitNotebookChanges, getDeckPath, locateNotebook, readDeck, readText, writeFileSafely } from './lib/notebook.mjs';
 import {
     LEVELS,
@@ -34,10 +43,21 @@ const PAST_ITEM_LIMIT = 30;
 const RECENT_DRILL_LIMIT = 10;
 const CORRECTION_KIND = 'correction';
 const FIELD_NAME = /^[A-Z][A-Za-z ]*$/;
+const SAVE_KEYS = deepFreeze(['period', ...BRIEF_SECTIONS.map(({ key }) => key)]);
+const SESSION_KEYS = deepFreeze(['summary', 'fields']);
+const CORRECTION_KEYS = deepFreeze(['kind', 'summary', 'original', 'improved', 'why', 'remember']);
+const WHY_TAG = new RegExp(`^(${MISTAKE_TAGS.join('|')}): \\S`);
+const LEARNER_FILES = deepFreeze({ profile: 'profile.md', skillMap: 'skill-map.md' });
+const LEARNER_FILE_LIMIT = 6000;
+const LINE_BREAK = /\r?\n/;
 const USAGE = [
     'Usage: progress.mjs where | context | pending [limit] | show [week|month|quarter|year]',
-    '| save <period> <best> <needs-work> <phrases> <next-focus>',
-    `| log correction | log <${SESSION_KINDS.join('|')}> <summary> [Field=value ...]`,
+    `| save | log correction | log <${SESSION_KINDS.join('|')}>.`,
+    'save and log <kind> read their text from the input file, never from arguments:',
+    `{"for": "save", "period": "…", ${BRIEF_SECTIONS.map(({ key }) => `"${key}": […]`).join(', ')}}`,
+    'or {"for": "log <kind>", "summary": "…", "fields": {"Name": "value"}}',
+    'or {"for": "log correction", "kind": "…", "summary": "…", "original": "…", "improved": "…",',
+    `"why": ["${MISTAKE_TAGS[0]}: …"], "remember": ["…"]}.`,
 ].join(' ');
 
 const getBriefPath = (key) => `${PROGRESS_FOLDER}/${key}.md`;
@@ -146,9 +166,13 @@ const listNewestFieldValues = (sessions, kind, field, limit) =>
 const showWhere = (notebook, data, today) => ({
     notebook,
     today,
-    correctionsFile: getMonthFile(CORRECTIONS_FOLDER, today),
-    correctionsFileExists: existsSync(join(notebook, getMonthFile(CORRECTIONS_FOLDER, today))),
+    inputFile: getInputPath(),
 });
+
+const readLearnerFile = (notebook, file) => {
+    const path = join(notebook, file);
+    return existsSync(path) ? cleanDocument(readText(path), LEARNER_FILE_LIMIT) : null;
+};
 
 const showContext = (notebook, data, today) => {
     const newestWeek = listSavedKeys(notebook, 'week').at(-1);
@@ -156,6 +180,9 @@ const showContext = (notebook, data, today) => {
     return {
         notebook,
         today,
+        inputFile: getInputPath(),
+        profile: readLearnerFile(notebook, LEARNER_FILES.profile),
+        skillMap: readLearnerFile(notebook, LEARNER_FILES.skillMap),
         briefs: LEVELS.map((level) => findNewestBrief(notebook, level)).filter(Boolean),
         recent: data.entries
             .filter((entry) => entry.date > coveredUntil)
@@ -173,20 +200,23 @@ const listPending = (notebook, data, today, [limitText]) => {
     const keys = listPendingKeys(notebook, data, today);
     return {
         notebook,
+        inputFile: getInputPath(),
         pendingCount: keys.length,
         pending: keys.slice(0, parseLimit(limitText)).map((key) => describePending(notebook, data, key)),
     };
 };
 
-const saveBrief = (notebook, data, today, [key, ...sectionTexts]) => {
-    if (!key || sectionTexts.length !== BRIEF_SECTIONS.length) throw new Error(USAGE);
+const saveBrief = (notebook, data, today, args, input) => {
+    const key = input.period;
+    if (args.length > 0 || typeof key !== 'string') throw new Error(USAGE);
     if (!listPendingKeys(notebook, data, today).includes(key)) {
         throw new Error(`"${key}" is not ready: it is unfinished, already saved, or waits for a shorter period's brief.`);
     }
     const sections = {};
-    BRIEF_SECTIONS.forEach(({ key: sectionKey, title }, index) => {
-        if (!checkHasBullets(sectionTexts[index])) throw new Error(`"${title}" needs at least one line.`);
-        sections[sectionKey] = sectionTexts[index];
+    BRIEF_SECTIONS.forEach(({ key: sectionKey, title }) => {
+        const text = readLines(input[sectionKey] ?? '', sectionKey);
+        if (!checkHasBullets(text)) throw new Error(`"${title}" (${sectionKey}) needs at least one line.`);
+        sections[sectionKey] = text;
     });
     const range = getPeriodRange(key);
     writeFileSafely(join(notebook, getBriefPath(key)), renderBrief(key, range, buildStats(data, range), sections));
@@ -207,44 +237,79 @@ const showLevel = (notebook, data, today, [level = 'week']) => {
 
 const flattenText = (text) => String(text ?? '').replace(/\s+/g, ' ').trim();
 
-const parseFields = (args) =>
-    Object.fromEntries(
-        args.map((arg) => {
-            const separator = arg.indexOf('=');
-            const name = flattenText(arg.slice(0, separator));
-            const value = flattenText(arg.slice(separator + 1));
-            if (separator < 1 || !FIELD_NAME.test(name) || value === '') {
-                throw new Error(`Field "${arg}" must look like Name=value, with a capitalised name.\n${USAGE}`);
+const parseFields = (fields = {}) => {
+    if (!checkIsPlainObject(fields)) throw new Error(`"fields" must be an object of "Name": "value".\n${USAGE}`);
+    return Object.fromEntries(
+        Object.entries(fields).map(([rawName, rawValue]) => {
+            const name = flattenText(rawName);
+            const value = typeof rawValue === 'string' ? flattenText(rawValue) : '';
+            if (!FIELD_NAME.test(name) || value === '') {
+                throw new Error(`Field "${rawName}" needs a capitalised name and a text value.\n${USAGE}`);
             }
             return [name, value];
         }),
     );
-
-const logCorrection = (notebook, today) => {
-    const file = getMonthFile(CORRECTIONS_FOLDER, today);
-    const path = join(notebook, file);
-    if (!existsSync(path)) throw new Error(`No corrections file for this month: ${file}. Nothing was saved.`);
-    const { text, keys } = keyNewCorrections(readText(path), today);
-    if (keys.length === 0) throw new Error(`No new entry dated ${today} in ${file}. Nothing was saved.`);
-    writeFileSafely(path, text);
-    return { keys, message: `${keys[0]} correction${keys.length > 1 ? ` (+${keys.length - 1} more)` : ''}` };
 };
 
-const logSession = (notebook, today, kind, [summaryText, ...fieldArgs]) => {
-    const summary = flattenText(summaryText);
+const readOneLine = (input, name) => {
+    const text = typeof input[name] === 'string' ? flattenText(input[name]) : '';
+    if (text === '') throw new Error(`A correction needs "${name}" as one line of text.\n${USAGE}`);
+    return text;
+};
+
+const readBlock = (input, name) => {
+    const text = readLines(input[name] ?? '', name).trim();
+    if (text === '') throw new Error(`A correction needs "${name}".\n${USAGE}`);
+    return text;
+};
+
+const readItems = (input, name) =>
+    readLines(input[name] ?? [], name)
+        .split(LINE_BREAK)
+        .map(flattenText)
+        .filter(Boolean);
+
+const readWhy = (input) => {
+    const why = readItems(input, 'why');
+    const untagged = why.filter((note) => !WHY_TAG.test(note));
+    if (why.length === 0 || untagged.length > 0) {
+        throw new Error(`Each "why" line starts with ${MISTAKE_TAGS.join(', ')} and a colon.\n${USAGE}`);
+    }
+    return why;
+};
+
+const logCorrection = (notebook, today, input) => {
+    const correction = {
+        kind: readOneLine(input, 'kind'),
+        summary: readOneLine(input, 'summary'),
+        original: readBlock(input, 'original'),
+        improved: readBlock(input, 'improved'),
+        why: readWhy(input),
+        remember: readItems(input, 'remember'),
+    };
+    const file = getMonthFile(CORRECTIONS_FOLDER, today);
+    const path = join(notebook, file);
+    const { text, key } = appendCorrection(readOptionalText(path), today.slice(0, 7), today, correction);
+    writeFileSafely(path, text);
+    return { keys: [key], file, message: `${key} correction: ${correction.summary}` };
+};
+
+const logSession = (notebook, today, kind, input) => {
+    const summary = typeof input.summary === 'string' ? flattenText(input.summary) : '';
     if (summary === '') throw new Error(`A session needs a one-line summary.\n${USAGE}`);
-    const fields = parseFields(fieldArgs);
+    const fields = parseFields(input.fields);
     const file = getMonthFile(SESSIONS_FOLDER, today);
     const path = join(notebook, file);
     const { text, key } = appendSession(readOptionalText(path), today.slice(0, 7), today, { kind, summary, fields });
     writeFileSafely(path, text);
-    return { keys: [key], message: `${key} ${kind}: ${summary}` };
+    return { keys: [key], file, message: `${key} ${kind}: ${summary}` };
 };
 
-const logEntry = (notebook, data, today, [kind, ...args]) => {
-    if (kind !== CORRECTION_KIND && !SESSION_KINDS.includes(kind)) throw new Error(USAGE);
-    const { keys, message } = kind === CORRECTION_KIND ? logCorrection(notebook, today) : logSession(notebook, today, kind, args);
-    return { notebook, keys, commit: commitNotebookChanges(notebook, message) };
+const logEntry = (notebook, data, today, [kind, ...args], input) => {
+    if (args.length > 0 || (kind !== CORRECTION_KIND && !SESSION_KINDS.includes(kind))) throw new Error(USAGE);
+    const { keys, file, message } =
+        kind === CORRECTION_KIND ? logCorrection(notebook, today, input) : logSession(notebook, today, kind, input);
+    return { notebook, keys, file, commit: commitNotebookChanges(notebook, message) };
 };
 
 const COMMANDS = deepFreeze({
@@ -256,15 +321,24 @@ const COMMANDS = deepFreeze({
     log: logEntry,
 });
 
+const findInputNeed = (command, [kind]) => {
+    if (command === 'save') return { purpose: 'save', keys: SAVE_KEYS };
+    if (command === 'log' && kind === CORRECTION_KIND) return { purpose: `log ${kind}`, keys: CORRECTION_KEYS };
+    if (command === 'log' && SESSION_KINDS.includes(kind)) return { purpose: `log ${kind}`, keys: SESSION_KEYS };
+    return null;
+};
+
 const runCommand = ([command = '', ...args]) => {
     if (!Object.hasOwn(COMMANDS, command)) throw new Error(USAGE);
+    const need = findInputNeed(command, args);
+    const input = need ? takeInput(need.purpose, need.keys) : null;
     const notebook = locateNotebook();
-    return COMMANDS[command](notebook, loadNotebookData(notebook), getLocalToday(), args);
+    return COMMANDS[command](notebook, loadNotebookData(notebook), getLocalToday(), args, input);
 };
 
 try {
-    console.log(JSON.stringify(runCommand(process.argv.slice(2)), null, 2));
+    console.log(JSON.stringify(cleanValue(runCommand(process.argv.slice(2))), null, 2));
 } catch (error) {
-    console.error(`progress: ${error.message}`);
+    console.error(cleanText(`progress: ${error.message}`));
     process.exitCode = 1;
 }
