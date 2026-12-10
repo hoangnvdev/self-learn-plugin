@@ -294,5 +294,11 @@ Skill output uses plain Markdown and emoji only, so the plugin can later work in
 - **Phase 3, package** (any agent, settings for each user): under way. Setup, guards and packages for Codex and Copilot are built. Still to do: test Copilot, VS Code, macOS and Linux.
 - **Phase 4, share with a team:** not started.
 
+## License
+
+[MIT](LICENSE)
+
+## More
+
 - [Agreed design](docs/CONTEXT.md)
 - [Usage and decisions](docs/STATUS.md)

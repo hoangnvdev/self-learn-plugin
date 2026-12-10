@@ -4,5 +4,6 @@
   "description": "Short English and software learning sessions built around real work, with progress saved to a personal notebook repo.",
   "author": {
     "name": "hoangnvdev"
-  }
+  },
+  "license": "MIT"
 }

@@ -71,7 +71,7 @@ const buildCodexSkillFiles = (skill) => [
     },
 ];
 
-const pickManifestFields = ({ name, version, description, author }) => ({ name, version, description, author });
+const pickManifestFields = ({ name, version, description, author, license }) => ({ name, version, description, author, license });
 
 const buildCodexPackageFiles = (plugin, marketplace) => [
     {
