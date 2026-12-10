@@ -3,7 +3,7 @@ name: vocab
 description: Learn 3 new work phrases from a scenario in the learner's own work, practise them, and add them as review cards.
 argument-hint: "[topic or situation]"
 disable-model-invocation: true
-allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" *) Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/progress.mjs" *) Edit(~/.learning-coach/**)
+allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" *) Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/progress.mjs" *) Edit(~/.learning-coach/input/**)
 hooks:
   PreToolUse:
     - matcher: "*"

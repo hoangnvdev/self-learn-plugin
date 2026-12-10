@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFil
 import { homedir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { deepFreeze } from './deepFreeze.mjs';
+import { readConfig } from './home.mjs';
 import { validateDeck } from './schedule.mjs';
 
 const DEFAULT_NOTEBOOK = '~/code/self-learn-english';
@@ -17,7 +18,7 @@ const SAFE_GIT_OPTIONS = deepFreeze(['-c', 'core.hooksPath=/dev/null', '-c', 'co
 
 const buildGitArgs = (notebook, args) => [...SAFE_GIT_OPTIONS, '-C', notebook, ...args];
 
-const expandHome = (path) => path.replace(/^~(?=$|[\\/])/, () => homedir());
+export const expandHome = (path) => path.replace(/^~(?=$|[\\/])/, () => homedir());
 
 export const readGit = (notebook, ...args) => {
     try {
@@ -30,7 +31,7 @@ export const readGit = (notebook, ...args) => {
     }
 };
 
-const runGit = (notebook, ...args) => {
+export const runGit = (notebook, ...args) => {
     try {
         return execFileSync('git', buildGitArgs(notebook, args), { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
     } catch (error) {
@@ -51,9 +52,13 @@ export const commitNotebookChanges = (notebook, message) => {
 const checkIsSameFolder = (first, second) =>
     relative(realpathSync.native(first), realpathSync.native(second)) === '';
 
-export const locateNotebook = () => {
-    const notebook = resolve(expandHome(process.env.LEARNING_NOTEBOOK || DEFAULT_NOTEBOOK));
-    if (!existsSync(notebook)) throw new Error(`Notebook not found: ${notebook}`);
+export const getNotebookPath = () =>
+    resolve(expandHome(process.env.LEARNING_NOTEBOOK || readConfig().notebook || DEFAULT_NOTEBOOK));
+
+export const locateNotebook = () => validateNotebook(getNotebookPath());
+
+export const validateNotebook = (notebook) => {
+    if (!existsSync(notebook)) throw new Error(`Notebook not found: ${notebook}. Run setup.mjs to create one.`);
     const root = readGit(notebook, 'rev-parse', '--show-toplevel');
     if (!root || !checkIsSameFolder(root, notebook)) {
         throw new Error(`Notebook is not the root of a git repo: ${notebook}`);

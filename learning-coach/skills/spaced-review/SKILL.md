@@ -3,7 +3,7 @@ name: spaced-review
 description: Review the vocabulary cards that are due in the learning notebook, one at a time, and schedule the next review.
 argument-hint: "[number of cards, default 5]"
 disable-model-invocation: true
-allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" *) Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/progress.mjs" *) Edit(~/.learning-coach/**)
+allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" *) Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/progress.mjs" *) Edit(~/.learning-coach/input/**)
 hooks:
   PreToolUse:
     - matcher: "*"

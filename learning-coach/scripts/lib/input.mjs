@@ -1,7 +1,7 @@
 import { existsSync, rmSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { cleanValue } from './clean.mjs';
+import { getInputFolder } from './home.mjs';
 import { readText } from './notebook.mjs';
 
 const INPUT_ENV = 'LEARNING_COACH_INPUT';
@@ -9,7 +9,7 @@ const INPUT_ENV = 'LEARNING_COACH_INPUT';
 // Learner text arrives in a file, never in command arguments: a shell expands `$(…)` and backticks inside
 // quoted arguments before the script starts, so no check in here could stop it. Any agent that can write a
 // file can use this; the path sits in the home folder so one allow rule fits every learner's notebook.
-export const getInputPath = () => resolve(process.env[INPUT_ENV] || join(homedir(), '.learning-coach', 'input.json'));
+export const getInputPath = () => resolve(process.env[INPUT_ENV] || join(getInputFolder(), 'input.json'));
 
 export const checkIsPlainObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 

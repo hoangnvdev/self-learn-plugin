@@ -6,7 +6,7 @@
 - It teaches one small software idea at a time.
 - It saves your progress to your own local Git repo, the "notebook", which reads like a document: every correction and session has a key and a one-line summary.
 
-Version 0.5.2. It is in early use: the author has been trying it daily since 2026-11-25. The skills work, but details may change.
+Version 0.6.1. It is in early use: the author has been trying it daily since 2026-11-25. The skills work, but details may change.
 
 ## Skills
 
@@ -90,8 +90,9 @@ self-learn-english/
 
 Text from a session (summaries, cards, brief sections) never goes into a shell command, where `$(…)` or backticks could run as code. The agent writes it as JSON to an input file with its own file tool, then runs a script with fixed words only, such as `progress.mjs log daily` or `cards.mjs add`. The script reads the file, checks it, and deletes it, even when the check fails.
 
-- The input file is `~/.learning-coach/input.json`. To use another path, set the `LEARNING_COACH_INPUT` environment variable. The scripts report the path as `inputFile`.
-- In Claude Code, the skills allow writes to `~/.learning-coach/` only, so saving does not ask for approval. With another path, expect a prompt.
+- The input file is `~/.learning-coach/input/input.json`. To use another path, set the `LEARNING_COACH_INPUT` environment variable. The scripts report the path as `inputFile`.
+- In Claude Code, the skills allow writes to `~/.learning-coach/input/` only, so saving does not ask for approval. With another path, expect a prompt.
+- The input folder holds nothing else. The app copy (`~/.learning-coach/app/`) and the config (`~/.learning-coach/config.json`) sit beside it, so an agent cannot rewrite the scripts it is allowed to run, or point them at another notebook.
 - Any agent that can write a file and run `node` can use the scripts. Run `node scripts/progress.mjs` or `node scripts/cards.mjs` with no arguments to see the JSON each command expects.
 
 ### Learning session guard
@@ -109,7 +110,7 @@ From the profile and skill map they also drop code blocks and cut the text at 6,
 **The guard blocks every tool call a learning session does not need:**
 
 - Commands: only `node <plugin>/scripts/cards.mjs` or `progress.mjs` with plain words after them, plus `git log -1 --format=%B` and `gh pr view --json title,body` for `english-at-work`.
-- Files: reads and writes only in the input folder (`~/.learning-coach/`). The agent cannot open, change or add any file in the notebook, so nothing can be planted in `profile.md`, the notebook's `CLAUDE.md` or `.claude/` for later sessions.
+- Files: reads and writes only in the input folder (`~/.learning-coach/input/`). The agent cannot open, change or add any file in the notebook, so nothing can be planted in `profile.md`, the notebook's `CLAUDE.md` or `.claude/` for later sessions.
 - No web access, MCP tools or sub-agents. Any other tool is blocked.
 
 The coach also gives no links: `daily` names the official docs page to look up instead.
@@ -117,7 +118,14 @@ The coach also gives no links: `daily` names the official docs page to look up i
 The rules live in `scripts/guard/core.mjs` and do not depend on any agent. A small adapter turns one agent's hook format into those rules:
 
 - **Claude Code:** `scripts/guard/claude.mjs`, set in each skill's `hooks`. It turns on when you start a skill and stays on until `/clear`, so run `/clear` before other work in the same session. If the guard itself fails, the call is blocked.
-- **Other agents** (Codex CLI, Gemini CLI, Cursor, GitHub Copilot CLI) have similar hooks, but read them from their own settings, not from the skill. Adapters for them are planned.
+- **Codex CLI and GitHub Copilot (CLI and VS Code):** `scripts/guard/codex.mjs` and `scripts/guard/copilot.mjs`, installed by `node learning-coach/scripts/setup.mjs --agent codex --agent copilot` into `~/.codex/hooks.json` (other hooks there are kept) and `~/.copilot/hooks/learning-coach.json`. These agents cannot tie a hook to one skill, so the hook runs on every tool call and does nothing until a session runs a learning-coach script or names a learning-coach skill file; from then on that session is guarded until you start a new one. Markers live in `~/.learning-coach/guard/sessions/` and are removed after 7 days.
+
+Gaps on these agents, compared with Claude Code:
+
+- The guard turns on with the first script call (or a read of the skill file), not when the skill starts. A skill whose text the agent loads without a tool call runs unguarded until then.
+- **Codex** runs a hook only after you trust it with `/hooks`, and again after every change to it. Codex's docs call hooks "a guardrail, not a complete enforcement boundary". If the guard crashes, Codex lets the call through.
+- **Copilot** blocks a call when the guard crashes inside a guarded session, but lets it through when the guard times out (30 seconds). Outside a learning session a crash lets the call through, so a broken guard never stops your normal work.
+- A tool name the guard does not know is blocked during a learning session. Copilot tools with no Claude name, and VS Code's own tool names, are not mapped yet.
 
 ## Requirements
 
@@ -130,24 +138,27 @@ The rules live in `scripts/guard/core.mjs` and do not depend on any agent. A sma
 
 ### 1. Create a notebook
 
-Run in a shell (bash, or Git Bash on Windows):
+Clone this repo. Then run from its root, in a shell (PowerShell or bash), with the folder you want for your notebook:
 
 ```bash
-git init -b main ~/code/self-learn-english
-mkdir ~/code/self-learn-english/vocab ~/code/self-learn-english/corrections
-echo '{ "cards": [] }' > ~/code/self-learn-english/vocab/cards.json
-touch ~/code/self-learn-english/profile.md
-git -C ~/code/self-learn-english add .
-git -C ~/code/self-learn-english commit -m "Create notebook"
+node learning-coach/scripts/setup.mjs --notebook ~/code/self-learn-english
 ```
 
-Then write your goals, English level, tech stack and weak spots in `profile.md`. The more it says about your work, the closer the scenarios and drills are to your real day. Edit it in your own editor: during a skill session the agent cannot change notebook files.
+Setup checks Node.js and Git (including your Git name and email), then:
+
+- creates the notebook if the folder is missing or empty: `profile.md` with questions to answer, `vocab/cards.json`, a Git repo on `main` and a first commit. An existing notebook is left as it was; a folder with other files is refused;
+- saves the notebook path in `~/.learning-coach/config.json`, so you never need an environment variable (`LEARNING_NOTEBOOK` still wins when set);
+- copies the scripts to `~/.learning-coach/app/` for agents other than Claude Code, and makes the input folder `~/.learning-coach/input/`.
+
+Run it again after each update; it is safe to repeat.
+
+Then answer the `TODO` lines in `profile.md`: your goals, English level, tech stack and weak spots. The more it says about your work, the closer the scenarios and drills are to your real day. Edit it in your own editor: during a skill session the agent cannot change notebook files.
 
 The skills never push. If you want a copy elsewhere, add a remote and push it yourself; keep it **private**, because it holds text from your work.
 
 ### 2. Install the plugin
 
-Clone this repo. Then run from its root, in a shell (PowerShell or bash):
+From the root of the clone, in a shell (PowerShell or bash):
 
 ```bash
 claude plugin marketplace add ./
@@ -165,6 +176,7 @@ Pull the new version of this repo, then run in a shell:
 
 ```bash
 claude plugin update learning-coach@self-learn
+node learning-coach/scripts/setup.mjs
 ```
 
 Start a new session to load it.
@@ -198,16 +210,21 @@ learning-coach/
 └── scripts/
     ├── cards.mjs                due, grade, add: reads and writes review cards
     ├── progress.mjs             where, context, pending, save, show, log: entries, keys, local commits, briefs
-    ├── lib/                     shared code
+    ├── setup.mjs                creates the notebook, saves its path, copies the scripts to ~/.learning-coach/app/
+    ├── templates/               profile.md for a new notebook
+    ├── lib/                     shared code (lib/version.mjs is generated by tools/build.mjs)
     └── test/                    tests
 ```
 
 The marketplace file is `.claude-plugin/marketplace.json` at the repo root.
 
-Run the tests and check the plugin, in a shell:
+The skills in `learning-coach/skills/` are generated: edit `src/skills/<name>/SKILL.md`, then run `node tools/build.mjs`.
+
+Check the generated skills, run the tests and check the plugin, in a shell:
 
 ```bash
-node --test learning-coach/scripts/test/*.test.mjs
+node tools/build.mjs --check
+node --test learning-coach/scripts/test/*.test.mjs tools/test/*.test.mjs
 claude plugin validate ./learning-coach --strict
 ```
 

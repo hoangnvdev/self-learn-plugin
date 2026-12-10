@@ -275,7 +275,7 @@ test('script saves briefs in order, shortest period first, and never overwrites 
     assert.match(brief, /^# Week 2026-11-w1: 2026-11-01 to 2026-11-07/);
     assert.match(brief, /Texts corrected: 1 \(Grammar 1, Spelling 0, Clarity 0, Tone 1\)/);
     assert.match(saveBrief(notebook, '2026-11-w1').stderr, /not ready/);
-    const month = runScript(notebook, 'pending').json.pending.find((item) => item.period === '2026-11');
+    const month = runScript(notebook, 'pending', '20').json.pending.find((item) => item.period === '2026-11');
     assert.equal(month.briefs.length, 4);
 });
 

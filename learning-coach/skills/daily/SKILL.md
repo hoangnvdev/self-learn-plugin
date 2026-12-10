@@ -3,7 +3,7 @@ name: daily
 description: Run a 5-minute session of up to 3 due cards, 1 new software idea and 1 English drill.
 argument-hint: "[topic for the new idea]"
 disable-model-invocation: true
-allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" *) Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/progress.mjs" *) Edit(~/.learning-coach/**)
+allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" *) Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/progress.mjs" *) Edit(~/.learning-coach/input/**)
 hooks:
   PreToolUse:
     - matcher: "*"
