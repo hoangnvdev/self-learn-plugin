@@ -1,0 +1,17 @@
+{
+  "name": "self-learn",
+  "owner": {
+    "name": "hoangnvdev"
+  },
+  "metadata": {
+    "description": "Short learning sessions built around real work."
+  },
+  "plugins": [
+    {
+      "name": "learning-coach",
+      "source": "./packages/copilot/learning-coach",
+      "description": "Short English and software learning sessions built around real work, with progress saved to a personal notebook repo.",
+      "version": "0.7.0"
+    }
+  ]
+}

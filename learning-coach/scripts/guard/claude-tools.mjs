@@ -5,7 +5,8 @@ import { ACTION_KINDS } from './core.mjs';
 const MCP_PREFIX = 'mcp__';
 
 // One table for Claude Code, GitHub Copilot and VS Code: the last two send Claude's names to `PreToolUse` hooks.
-// A Copilot tool with no Claude match keeps its own name and is denied as unknown during a session.
+// A Copilot tool with no Claude match keeps its own name: `skill` and `report_intent` are let through, because a
+// second skill could not start without them, and any other is denied as unknown during a session.
 const TOOL_KINDS = deepFreeze({
     Bash: ACTION_KINDS.shell,
     PowerShell: ACTION_KINDS.shell,
@@ -24,6 +25,8 @@ const TOOL_KINDS = deepFreeze({
     TodoWrite: ACTION_KINDS.talk,
     Skill: ACTION_KINDS.talk,
     ToolSearch: ACTION_KINDS.talk,
+    skill: ACTION_KINDS.talk,
+    report_intent: ACTION_KINDS.talk,
 });
 
 const PATH_KEYS = deepFreeze(['file_path', 'notebook_path', 'path', 'filePath']);

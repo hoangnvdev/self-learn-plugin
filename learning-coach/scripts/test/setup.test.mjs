@@ -159,3 +159,47 @@ test('setup writes its own Copilot hook file, run by the installed guard', (cont
     assert.ok(existsSync(guardPath));
     assert.equal(result.stdout.match(/Copilot guard/g).length, 1);
 });
+
+const CODEX_CONFIG = 'model = "some-model"\n\n[windows]\nsandbox = "unelevated"\n';
+
+const writeCodexConfig = (sandbox, text) => {
+    const path = join(sandbox.root, 'codex', 'config.toml');
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, text);
+    return path;
+};
+
+test('setup lets Codex write to the notebook, its .git and the input folder, once, and keeps other settings', (context) => {
+    const sandbox = createSandbox(context);
+    const configPath = writeCodexConfig(sandbox, CODEX_CONFIG);
+    runSetup(sandbox, '--notebook', sandbox.notebook, '--agent', 'codex');
+    const first = readFileSync(configPath, 'utf8');
+    assert.ok(first.startsWith(CODEX_CONFIG.trimEnd()));
+    const folders = [sandbox.notebook, join(sandbox.notebook, '.git'), join(sandbox.home, 'input')];
+    folders.forEach((folder) => assert.ok(first.includes(`  "${folder.replaceAll('\\', '/')}",`), folder));
+    runSetup(sandbox, '--agent', 'codex');
+    assert.equal(readFileSync(configPath, 'utf8'), first);
+    const moved = join(sandbox.root, 'moved');
+    runSetup(sandbox, '--notebook', moved, '--agent', 'codex');
+    const last = readFileSync(configPath, 'utf8');
+    assert.equal(last.match(/\[sandbox_workspace_write\]/g).length, 1);
+    assert.ok(last.includes('/moved/.git"'));
+    assert.equal(last.includes('/notebook"'), false);
+});
+
+test("setup leaves the learner's own Codex sandbox settings alone and prints the folders to add", (context) => {
+    const sandbox = createSandbox(context);
+    ['[sandbox_workspace_write]\nnetwork_access = true\n', 'sandbox_workspace_write.network_access = true\n'].forEach((text) => {
+        const configPath = writeCodexConfig(sandbox, text);
+        const result = runSetup(sandbox, '--notebook', sandbox.notebook, '--agent', 'codex');
+        assert.equal(result.status, 0, result.stderr);
+        assert.equal(readFileSync(configPath, 'utf8'), text);
+        assert.match(result.stdout, /Add these folders to them yourself:\n\[sandbox_workspace_write\]/);
+    });
+});
+
+test('setup changes no Codex settings when Codex is not asked for', (context) => {
+    const sandbox = createSandbox(context);
+    runSetup(sandbox, '--notebook', sandbox.notebook, '--agent', 'copilot');
+    assert.equal(existsSync(join(sandbox.root, 'codex')), false);
+});

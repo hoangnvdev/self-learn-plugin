@@ -6,7 +6,7 @@
 - It teaches one small software idea at a time.
 - It saves your progress to your own local Git repo, the "notebook", which reads like a document: every correction and session has a key and a one-line summary.
 
-Version 0.6.1. It is in early use: the author has been trying it daily since 2026-11-25. The skills work, but details may change.
+Version 0.7.0. It is in early use: the author has been trying it daily since 2026-11-25. The skills work, but details may change.
 
 ## Skills
 
@@ -18,7 +18,9 @@ Version 0.6.1. It is in early use: the author has been trying it daily since 202
 | `/learning-coach:vocab [topic]` | Teaches 3 natural phrases from a work scenario. The phrases you keep become cards |
 | `/learning-coach:recap [level]` | Writes progress briefs for finished weeks, months, quarters and years, then shows one level: `week` (default), `month`, `quarter` or `year` |
 
-Type these commands in Claude's prompt box. Skills run only when you type the command, so they add nothing to your normal work sessions.
+In GitHub Copilot CLI the commands are the same. In Codex they start with `$`, such as `$learning-coach:daily`. Codex and Copilot support is new: full sessions work in Codex CLI on Windows. In Copilot CLI a skill has started and read its cards, but saving is not tested.
+
+Type these commands in the agent's prompt box. Skills run only when you type the command, so they add nothing to your normal work sessions.
 
 All situations come from your own work. The scripts read `profile.md` in your notebook (your role, stack and weak spots) and your recent progress, and hand them to the skills with links and code removed.
 
@@ -122,14 +124,14 @@ The rules live in `scripts/guard/core.mjs` and do not depend on any agent. A sma
 
 Gaps on these agents, compared with Claude Code:
 
-- The guard turns on with the first script call (or a read of the skill file), not when the skill starts. A skill whose text the agent loads without a tool call runs unguarded until then.
+- The guard turns on with the first script call (or a read of the skill file), not when the skill starts. Each skill therefore begins with a script call (the version check), but an agent that skips this step runs unguarded until its next script call.
 - **Codex** runs a hook only after you trust it with `/hooks`, and again after every change to it. Codex's docs call hooks "a guardrail, not a complete enforcement boundary". If the guard crashes, Codex lets the call through.
 - **Copilot** blocks a call when the guard crashes inside a guarded session, but lets it through when the guard times out (30 seconds). Outside a learning session a crash lets the call through, so a broken guard never stops your normal work.
-- A tool name the guard does not know is blocked during a learning session. Copilot tools with no Claude name, and VS Code's own tool names, are not mapped yet.
+- A tool name the guard does not know is blocked during a learning session. VS Code's own tool names are not mapped yet.
 
 ## Requirements
 
-- Claude Code
+- Claude Code, Codex CLI or GitHub Copilot CLI
 - Node.js 18 or later (the scripts have no dependencies)
 - Git
 - GitHub CLI (`gh`), only for `english-at-work` with `this PR description`
@@ -170,6 +172,28 @@ Start a new Claude Code session, then try `/learning-coach:daily` in the prompt 
 - The install is a copy in `~/.claude/plugins/cache/self-learn/learning-coach/<version>/`. Editing the clone does not change it.
 - Keep the clone where it is: moving or renaming it breaks the marketplace.
 
+#### Codex CLI and GitHub Copilot
+
+Run setup with your agent's name first: the skills there use the script copy in `~/.learning-coach/app/`, and setup installs the guard. Then install the plugin from the root of the clone:
+
+```bash
+node learning-coach/scripts/setup.mjs --agent codex
+codex plugin marketplace add ./
+codex plugin add learning-coach@self-learn
+```
+
+```bash
+node learning-coach/scripts/setup.mjs --agent copilot
+copilot plugin marketplace add ./
+copilot plugin install learning-coach@self-learn
+```
+
+- In Codex, run `/hooks` once and trust "Learning session guard". Until then it does not run.
+- VS Code's docs say it finds plugins installed with the Copilot CLI. Not tried yet.
+- All agents share the one local notebook repo that setup made. So that Codex can save from any folder, as Claude Code does, `setup.mjs --agent codex` adds the notebook, its `.git` folder and the input folder to `writable_roots` in `~/.codex/config.toml`, between two `learning-coach` marker lines. If you already have a `sandbox_workspace_write` section, setup leaves it alone and prints the lines to add.
+- That setting applies to every Codex session, not only learning ones: any of them can then change the notebook, including its Git settings and hooks. The scripts ignore notebook hooks, but your own Git commands there do not. To undo it, delete the marked block.
+- These agents may ask before they run a script or write the input file. Nothing is approved for you in advance.
+
 ### Update
 
 Pull the new version of this repo, then run in a shell:
@@ -179,7 +203,7 @@ claude plugin update learning-coach@self-learn
 node learning-coach/scripts/setup.mjs
 ```
 
-Start a new session to load it.
+Start a new session to load it. On Codex and Copilot, run setup again too, and update the plugin in that agent. Each skill there begins by comparing its version with the script copy and tells you when one of them is old.
 
 ### Uninstall
 
@@ -218,7 +242,13 @@ learning-coach/
 
 The marketplace file is `.claude-plugin/marketplace.json` at the repo root.
 
-The skills in `learning-coach/skills/` are generated: edit `src/skills/<name>/SKILL.md`, then run `node tools/build.mjs`.
+The skills are written once, in `src/skills/<name>/SKILL.md`. `node tools/build.mjs` generates everything below from them, from `plugin.json` and from the Claude marketplace file, so never edit these by hand:
+
+| Agent | Package | Marketplace file |
+|---|---|---|
+| Claude Code | `learning-coach/skills/` | `.claude-plugin/marketplace.json` (not generated) |
+| Codex | `packages/codex/learning-coach/` | `.agents/plugins/marketplace.json` |
+| GitHub Copilot | `packages/copilot/learning-coach/` | `.github/plugin/marketplace.json` |
 
 Check the generated skills, run the tests and check the plugin, in a shell:
 
@@ -234,7 +264,7 @@ To try an edit without installing, start Claude Code with the local folder, then
 claude --plugin-dir ./learning-coach
 ```
 
-To ship an edit to the installed plugin: bump `version` in `learning-coach/.claude-plugin/plugin.json`, run `claude plugin update learning-coach@self-learn`, and start a new session.
+To ship an edit to the installed plugin: bump `version` in `learning-coach/.claude-plugin/plugin.json`, run `node tools/build.mjs`, run `claude plugin update learning-coach@self-learn`, and start a new session.
 
 Skill output uses plain Markdown and emoji only, so the plugin can later work in other agents too.
 
@@ -242,10 +272,10 @@ Skill output uses plain Markdown and emoji only, so the plugin can later work in
 
 - **Phase 1, personal skills:** built, in a 1–2 week trial since 2026-11-25.
 - **Phase 2, state and agents** (gap assessment, tutor, code katas, curriculum and examiner agents): not started.
-- **Phase 3, package** (settings for each user, such as the notebook path): not started.
+- **Phase 3, package** (any agent, settings for each user): under way. Setup, guards and packages for Codex and Copilot are built. Codex CLI works on Windows; Copilot is only partly tested.
 - **Phase 4, share with a team:** not started.
 
-Open questions: support for agents other than Claude Code, and how each user sets the notebook path.
+Open question: how each user sets the notebook path.
 
 - [Agreed design](docs/CONTEXT.md)
 - [Usage and decisions](docs/STATUS.md)

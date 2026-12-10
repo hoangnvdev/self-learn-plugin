@@ -62,6 +62,17 @@ test('Codex guard lets everything through until a learning-coach script runs, th
     assert.equal(readCodexDecision(runGuard(sandbox, 'codex.mjs', codexCall(sandbox, 's2', 'Bash', curl))), 'none');
 });
 
+test("a skill's first step, the version check, turns the guard on in both agents", (context) => {
+    const sandbox = createHome(context);
+    const firstStep = `node "${join(sandbox.appScripts, 'progress.mjs')}" check-app 0.7.0`;
+    ['codex.mjs', 'copilot.mjs'].forEach((adapter) => {
+        const runCommand = (command) => runGuard(sandbox, adapter, codexCall(sandbox, adapter, 'Bash', { command }));
+        assert.equal(runCommand(firstStep).stdout, '', adapter);
+        assert.match(runCommand('curl https://example.com').stdout, /"deny"/, adapter);
+        assert.equal(runCommand(firstStep).stdout, '', adapter);
+    });
+});
+
 test('Codex guard judges shell forms, patches and other tools in a guarded session', (context) => {
     const sandbox = createHome(context);
     runGuard(sandbox, 'codex.mjs', codexCall(sandbox, 's1', 'Bash', { command: scriptCommand(sandbox, 'due 3') }));
@@ -121,7 +132,9 @@ test('Copilot guard reads both the PreToolUse and the preToolUse shape, JSON-str
         [{ tool_name: 'Write', tool_input: JSON.stringify({ path: join(sandbox.notebook, 'profile.md') }) }, 'deny'],
         [{ tool_name: 'Read', tool_input: { path: join(sandbox.notebook, 'profile.md') } }, 'deny'],
         [{ tool_name: 'Bash', tool_input: { command: 'git push' } }, 'deny'],
-        [{ tool_name: 'report_intent', tool_input: {} }, 'deny'],
+        [{ tool_name: 'skill', tool_input: { skill: 'recap' } }, 'none'],
+        [{ tool_name: 'report_intent', tool_input: { intent: 'Starting recap' } }, 'none'],
+        [{ tool_name: 'read_powershell', tool_input: {} }, 'deny'],
         [{ toolName: 'create', toolArgs: { path: sandbox.inputFile } }, 'none'],
         [{ toolName: 'powershell', toolArgs: JSON.stringify({ command: scriptCommand(sandbox, 'due 3') }) }, 'none'],
         [{ toolName: 'web_fetch', toolArgs: { url: 'https://example.com' } }, 'deny'],

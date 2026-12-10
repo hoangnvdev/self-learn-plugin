@@ -9,7 +9,7 @@ scripts: cards progress
 
 Improve one piece of work writing, teach a little from it, and log it. The learner is a busy engineer: the reply should take under a minute to read.
 
-Input: $ARGUMENTS
+Input: {{ARGUMENTS}}
 
 ## 1. Get the text
 

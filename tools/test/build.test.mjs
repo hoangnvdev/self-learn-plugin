@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { deepFreeze } from '../../learning-coach/scripts/lib/deepFreeze.mjs';
 import { AGENTS, buildOutputs, findStaleOutputs, parseSourceSkill, readSourceSkills, renderSkill } from '../build.mjs';
 
 const BUILD_SCRIPT = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'build.mjs');
@@ -19,14 +22,55 @@ test('--check exits 0 when nothing is stale', () => {
     assert.equal(result.status, 0, result.stderr);
 });
 
-test('every source skill is built for every agent, plus the version module', () => {
-    const skills = readSourceSkills();
-    assert.equal(buildOutputs(skills).length, skills.length * Object.keys(AGENTS).length + 1);
+const PLUGIN = deepFreeze({ name: 'learning-coach', version: '9.8.7', description: 'A coach.', author: { name: 'someone' } });
+
+const buildOutputMap = () =>
+    new Map(buildOutputs(readSourceSkills(), PLUGIN).map(({ path, text }) => [path.replaceAll('\\', '/'), text]));
+
+test('every source skill is built for every agent', () => {
+    const outputs = buildOutputMap();
+    const skillsDirs = Object.values(AGENTS).map((agent) => agent.skillsDir.replaceAll('\\', '/'));
+    readSourceSkills().forEach((skill) =>
+        skillsDirs.forEach((skillsDir) => assert.ok(outputs.has(`${skillsDir}/${skill.name}/SKILL.md`), `${skillsDir} ${skill.name}`)));
 });
 
-test('the version module carries the plugin version', () => {
-    const versionModule = buildOutputs(readSourceSkills(), '9.8.7').at(-1);
-    assert.equal(versionModule.text, "export const VERSION = '9.8.7';\n");
+test('the version module and every package manifest carry the plugin version', () => {
+    const outputs = buildOutputMap();
+    assert.equal(outputs.get('learning-coach/scripts/lib/version.mjs'), "export const VERSION = '9.8.7';\n");
+    ['packages/codex/learning-coach/.codex-plugin/plugin.json', 'packages/copilot/learning-coach/plugin.json'].forEach((path) =>
+        assert.equal(JSON.parse(outputs.get(path)).version, '9.8.7', path));
+});
+
+test('each marketplace file points at its own agent package, never at the Claude plugin', () => {
+    const outputs = buildOutputMap();
+    const codex = JSON.parse(outputs.get('.agents/plugins/marketplace.json')).plugins[0].source.path;
+    const copilot = JSON.parse(outputs.get('.github/plugin/marketplace.json')).plugins[0].source;
+    assert.ok(outputs.has(`${codex.slice('./'.length)}/.codex-plugin/plugin.json`));
+    assert.ok(outputs.has(`${copilot.slice('./'.length)}/plugin.json`));
+});
+
+test('Codex and Copilot skills hold nothing only Claude Code understands, and start with the version check', () => {
+    const skills = [...buildOutputMap()].filter(([path]) => path.startsWith('packages/') && path.endsWith('SKILL.md'));
+    assert.ok(skills.length > 0);
+    skills.forEach(([path, text]) => {
+        assert.doesNotMatch(text, /CLAUDE_|\$ARGUMENTS|allowed-tools|hooks:|\{\{/, path);
+        const [firstCommand] = text.match(/node "[^"]+"[^`]*/);
+        assert.equal(firstCommand, 'node "$HOME/.learning-coach/app/scripts/progress.mjs" check-app 9.8.7', path);
+    });
+});
+
+test('skills start only when the learner asks, on every agent', () => {
+    const outputs = buildOutputMap();
+    readSourceSkills().forEach(({ name }) => {
+        assert.match(outputs.get(`learning-coach/skills/${name}/SKILL.md`), /^disable-model-invocation: true\r?$/m);
+        assert.match(outputs.get(`packages/copilot/learning-coach/skills/${name}/SKILL.md`), /^disable-model-invocation: true\r?$/m);
+        assert.match(outputs.get(`packages/codex/learning-coach/skills/${name}/agents/openai.yaml`), /allow_implicit_invocation: false/);
+    });
+});
+
+test('a skill with no section to put the version check before is refused', () => {
+    const skill = parseSourceSkill('demo', makeSource('Run it.'));
+    assert.throws(() => renderSkill(AGENTS.codex, skill, ['demo'], '9.8.7'), /no "## " section/);
 });
 
 test('Claude frontmatter allows only the scripts the skill lists', () => {
@@ -54,7 +98,11 @@ test('a source whose name does not match its folder is refused', () => {
     assert.throws(() => parseSourceSkill('other', makeSource('x')), /does not match its folder/);
 });
 
-test('a stale or missing output is reported', () => {
-    const outputs = [{ path: join('learning-coach', 'skills', 'ghost', 'SKILL.md'), text: 'x' }];
-    assert.equal(findStaleOutputs(outputs).length, 1);
+test('a stale or missing output is reported, and line endings alone do not count', (context) => {
+    const root = mkdtempSync(join(tmpdir(), 'build-'));
+    context.after(() => rmSync(root, { recursive: true, force: true }));
+    writeFileSync(join(root, 'same.md'), 'one\r\ntwo\r\n');
+    writeFileSync(join(root, 'changed.md'), 'one\r\n2\r\n');
+    const outputs = ['same.md', 'changed.md', 'missing.md'].map((path) => ({ path, text: 'one\ntwo\n' }));
+    assert.deepEqual(findStaleOutputs(outputs, root).map(({ path }) => path), ['changed.md', 'missing.md']);
 });

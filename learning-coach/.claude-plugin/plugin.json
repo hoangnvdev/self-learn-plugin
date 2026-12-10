@@ -1,6 +1,6 @@
 {
   "name": "learning-coach",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "description": "Short English and software learning sessions built around real work, with progress saved to a personal notebook repo.",
   "author": {
     "name": "hoangnvdev"

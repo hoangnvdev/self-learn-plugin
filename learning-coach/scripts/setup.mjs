@@ -3,6 +3,7 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync,
 import { homedir } from 'node:os';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { addWritableRoots, formatWritableRoots } from './lib/codexConfig.mjs';
 import { deepFreeze } from './lib/deepFreeze.mjs';
 import { getAppFolder, getConfigPath, getInputFolder, readConfig } from './lib/home.mjs';
 import { expandHome, getDeckPath, getNotebookPath, runGit, validateNotebook, writeDeck, writeFileSafely } from './lib/notebook.mjs';
@@ -32,7 +33,7 @@ const parseArgs = (args) => {
     for (let index = 0; index < args.length; index += 2) {
         const value = readOptionValue(args, index);
         if (args[index] === '--notebook') options.notebook = resolve(expandHome(value));
-        else if (args[index] === '--agent' && Object.hasOwn(HOOK_INSTALLERS, value)) options.agents.push(value);
+        else if (args[index] === '--agent' && Object.hasOwn(AGENT_INSTALLERS, value)) options.agents.push(value);
         else throw new Error(USAGE);
     }
     return options;
@@ -52,9 +53,11 @@ const readJsonFile = (path, fallback) => {
 const checkIsCodexGuardEntry = (entry) =>
     Array.isArray(entry?.hooks) && entry.hooks.some((hook) => String(hook?.command ?? '').includes(`/guard/${CODEX_GUARD}`));
 
+const getCodexHome = () => resolve(process.env.CODEX_HOME || join(homedir(), '.codex'));
+
 // hooks.json is the learner's own Codex file: other hooks in it are kept, and an older guard entry is replaced.
 const installCodexHook = (appScripts) => {
-    const path = join(resolve(process.env.CODEX_HOME || join(homedir(), '.codex')), 'hooks.json');
+    const path = join(getCodexHome(), 'hooks.json');
     const settings = readJsonFile(path, {});
     const hooks = settings.hooks ?? {};
     const entry = {
@@ -66,6 +69,21 @@ const installCodexHook = (appScripts) => {
     return `- Codex guard: ${path}. In Codex, run /hooks once and trust it: Codex skips a hook until you do.`;
 };
 
+// Codex keeps `.git` inside a writable folder read-only unless it is listed itself, and then no session can commit.
+const allowCodexSaving = (notebook) => {
+    const path = join(getCodexHome(), 'config.toml');
+    const folders = [notebook, join(notebook, '.git'), getInputFolder()];
+    const current = existsSync(path) ? readFileSync(path, 'utf8') : '';
+    const updated = addWritableRoots(current, folders);
+    if (updated === null) {
+        return `- Codex saving: ${path} already has sandbox settings, so setup left them alone. Add these folders to them yourself:\n${formatWritableRoots(folders)}`;
+    }
+    if (updated !== current) writeFileSafely(path, updated);
+    return `- Codex saving: ${path} now lets every Codex session write to the notebook and the input folder.`;
+};
+
+const installCodex = (appScripts, notebook) => [installCodexHook(appScripts), allowCodexSaving(notebook)].join('\n');
+
 const installCopilotHook = (appScripts) => {
     const path = join(resolve(process.env.COPILOT_HOME || join(homedir(), '.copilot')), 'hooks', 'learning-coach.json');
     const command = formatGuardCommand(appScripts, 'copilot.mjs');
@@ -74,7 +92,7 @@ const installCopilotHook = (appScripts) => {
     return `- Copilot guard: ${path} (Copilot CLI and VS Code read it).`;
 };
 
-const HOOK_INSTALLERS = deepFreeze({ codex: installCodexHook, copilot: installCopilotHook });
+const AGENT_INSTALLERS = deepFreeze({ codex: installCodex, copilot: installCopilotHook });
 
 const checkCanRun = (command, args) => {
     try {
@@ -162,13 +180,13 @@ const runSetup = (args) => {
     const isCreated = prepareNotebook(notebook);
     const appScripts = installApp();
     saveNotebookPath(notebook);
-    const hookLines = [...new Set(options.agents)].map((agent) => HOOK_INSTALLERS[agent](appScripts));
+    const agentLines = [...new Set(options.agents)].map((agent) => AGENT_INSTALLERS[agent](appScripts, notebook));
     const lines = [
         `learning-coach ${VERSION} is set up.`,
         `- Scripts: ${appScripts}`,
         `- Notebook: ${notebook} (${isCreated ? 'new' : 'already there, left as it was'})`,
         `- Config: ${getConfigPath()}`,
-        ...hookLines,
+        ...agentLines,
     ];
     if (isCreated) lines.push(`Next: answer the TODO lines in ${join(notebook, PROFILE_FILE)}.`);
     console.log(lines.join('\n'));
