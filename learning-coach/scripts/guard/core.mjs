@@ -1,4 +1,5 @@
 import { existsSync, realpathSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { deepFreeze } from '../lib/deepFreeze.mjs';
 
@@ -17,8 +18,11 @@ const SCRIPT_NAMES = deepFreeze(['cards.mjs', 'progress.mjs']);
 // english-at-work reads the learner's own commit or PR text; only these exact read-only forms are let through.
 const FIXED_COMMANDS = deepFreeze(['git log -1 --format=%B', 'gh pr view --json title,body']);
 // A double-quoted path may hold no `$` or backtick, and the words after it no shell syntax at all, so nothing
-// in the command can expand or chain into a second command.
-const SCRIPT_COMMAND = /^node\s+"([^"$`]+)"((?:\s+[A-Za-z0-9=#._-]+)*)\s*$/;
+// in the command can expand or chain into a second command. The one exception is a leading `$HOME/`, which
+// bash and PowerShell both expand to the home folder: skills for agents without a plugin-root variable reach
+// the app copy that way, and the guard expands it the same way before comparing paths.
+const SCRIPT_COMMAND = /^node\s+"((?:\$HOME[\\/])?[^"$`]+)"((?:\s+[A-Za-z0-9=#._-]+)*)\s*$/;
+const HOME_PREFIX = /^\$HOME(?=[\\/])/;
 
 const allow = () => ({ allowed: true, reason: '' });
 const deny = (reason) => ({ allowed: false, reason });
@@ -46,15 +50,18 @@ export const buildScope = ({ pluginRoot, inputFolder }) =>
     });
 
 const checkIsAllowedScript = (scriptPath, scope) => {
-    const script = resolveRealPath(scriptPath);
+    const script = resolveRealPath(scriptPath.replace(HOME_PREFIX, () => homedir()));
     return scope.scripts.some((allowed) => relative(allowed, script) === '');
 };
 
+export const checkIsScriptCommand = (command, scope) => {
+    const match = SCRIPT_COMMAND.exec(String(command ?? '').trim());
+    return Boolean(match) && checkIsAllowedScript(match[1], scope);
+};
+
 const judgeShell = ({ command = '' }, scope) => {
-    const trimmed = command.trim();
-    if (FIXED_COMMANDS.includes(trimmed)) return allow();
-    const match = SCRIPT_COMMAND.exec(trimmed);
-    if (match && checkIsAllowedScript(match[1], scope)) return allow();
+    if (FIXED_COMMANDS.includes(command.trim())) return allow();
+    if (checkIsScriptCommand(command, scope)) return allow();
     return deny('Only the learning-coach scripts, with plain words after them, may run during a learning session.');
 };
 

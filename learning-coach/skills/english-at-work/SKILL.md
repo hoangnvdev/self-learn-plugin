@@ -3,7 +3,7 @@ name: english-at-work
 description: Improve the English in a PR description, commit message, Slack message or email, explain why, and log the correction to the learning notebook.
 argument-hint: "[text | my last commit message | this PR description]"
 disable-model-invocation: true
-allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" *) Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/progress.mjs" *) Edit(~/.learning-coach/**)
+allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" *) Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/progress.mjs" *) Edit(~/.learning-coach/input/**)
 hooks:
   PreToolUse:
     - matcher: "*"

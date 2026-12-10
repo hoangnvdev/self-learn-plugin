@@ -7,6 +7,8 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { deepFreeze } from '../lib/deepFreeze.mjs';
 import { getChildKeys, getPeriodKey, getPeriodRange, listPeriodKeys } from '../lib/periods.mjs';
+import { describeAppVersion } from '../lib/appVersion.mjs';
+import { VERSION } from '../lib/version.mjs';
 import { cleanDocument, cleanText } from '../lib/clean.mjs';
 import { appendCorrection, appendSession, parseCorrections, parseSessions } from '../lib/entries.mjs';
 import { buildStats, findRewriteEntry, formatStats } from '../lib/progress.mjs';
@@ -275,8 +277,33 @@ test('script saves briefs in order, shortest period first, and never overwrites 
     assert.match(brief, /^# Week 2026-11-w1: 2026-11-01 to 2026-11-07/);
     assert.match(brief, /Texts corrected: 1 \(Grammar 1, Spelling 0, Clarity 0, Tone 1\)/);
     assert.match(saveBrief(notebook, '2026-11-w1').stderr, /not ready/);
-    const month = runScript(notebook, 'pending').json.pending.find((item) => item.period === '2026-11');
+    const month = runScript(notebook, 'pending', '20').json.pending.find((item) => item.period === '2026-11');
     assert.equal(month.briefs.length, 4);
+});
+
+test('check-app compares a skill version with the scripts, with no notebook needed', () => {
+    const missingNotebook = join(tmpdir(), 'no-such-notebook');
+    const checkApp = (...args) => runScript(missingNotebook, 'check-app', ...args);
+    assert.deepEqual(checkApp(VERSION).json, { app: VERSION, skill: VERSION, advice: null });
+    assert.match(checkApp('999.0.0').json.advice, /Run setup\.mjs again/);
+    assert.match(checkApp('0.0.1').json.advice, /Update the learning-coach plugin/);
+    [[], ['latest'], [VERSION, 'extra']].forEach((args) => assert.match(checkApp(...args).stderr, /Usage/));
+});
+
+test('script says when Git cannot start, instead of blaming the notebook', (context) => {
+    const notebook = createNotebook(context);
+    const envWithoutPath = Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toUpperCase() !== 'PATH'));
+    const result = spawnSync(process.execPath, [SCRIPT, 'where'], {
+        encoding: 'utf8',
+        env: { ...envWithoutPath, PATH: notebook, LEARNING_NOTEBOOK: notebook },
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Git could not start/);
+});
+
+test('versions are compared by number, not as text', () => {
+    assert.match(describeAppVersion('0.10.0', '0.9.0').advice, /Run setup\.mjs again/);
+    assert.match(describeAppVersion('0.9.9', '1.0.0').advice, /Update the learning-coach plugin/);
 });
 
 test('script refuses an empty section and reports context and the current period', (context) => {

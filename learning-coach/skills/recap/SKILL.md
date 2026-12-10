@@ -3,7 +3,7 @@ name: recap
 description: Sum up finished weeks, months, quarters and years into short progress briefs (best, needs work, phrases, next focus), then show one.
 argument-hint: "[week|month|quarter|year]"
 disable-model-invocation: true
-allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/progress.mjs" *) Edit(~/.learning-coach/**)
+allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/progress.mjs" *) Edit(~/.learning-coach/input/**)
 hooks:
   PreToolUse:
     - matcher: "*"

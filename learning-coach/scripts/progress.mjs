@@ -1,6 +1,7 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { deepFreeze } from './lib/deepFreeze.mjs';
+import { checkIsVersion, describeAppVersion } from './lib/appVersion.mjs';
 import { checkIsPlainObject, getInputPath, readLines, takeInput } from './lib/input.mjs';
 import { cleanDocument, cleanText, cleanValue } from './lib/clean.mjs';
 import {
@@ -42,6 +43,7 @@ const RECENT_ENTRY_LIMIT = 8;
 const PAST_ITEM_LIMIT = 30;
 const RECENT_DRILL_LIMIT = 10;
 const CORRECTION_KIND = 'correction';
+const CHECK_APP_COMMAND = 'check-app';
 const FIELD_NAME = /^[A-Z][A-Za-z ]*$/;
 const SAVE_KEYS = deepFreeze(['period', ...BRIEF_SECTIONS.map(({ key }) => key)]);
 const SESSION_KEYS = deepFreeze(['summary', 'fields']);
@@ -52,7 +54,7 @@ const LEARNER_FILE_LIMIT = 6000;
 const LINE_BREAK = /\r?\n/;
 const USAGE = [
     'Usage: progress.mjs where | context | pending [limit] | show [week|month|quarter|year]',
-    `| save | log correction | log <${SESSION_KINDS.join('|')}>.`,
+    `| check-app <version> | save | log correction | log <${SESSION_KINDS.join('|')}>.`,
     'save and log <kind> read their text from the input file, never from arguments:',
     `{"for": "save", "period": "…", ${BRIEF_SECTIONS.map(({ key }) => `"${key}": […]`).join(', ')}}`,
     'or {"for": "log <kind>", "summary": "…", "fields": {"Name": "value"}}',
@@ -328,7 +330,13 @@ const findInputNeed = (command, [kind]) => {
     return null;
 };
 
+const checkApp = ([skillVersion, ...rest]) => {
+    if (rest.length > 0 || !checkIsVersion(skillVersion)) throw new Error(USAGE);
+    return describeAppVersion(skillVersion);
+};
+
 const runCommand = ([command = '', ...args]) => {
+    if (command === CHECK_APP_COMMAND) return checkApp(args);
     if (!Object.hasOwn(COMMANDS, command)) throw new Error(USAGE);
     const need = findInputNeed(command, args);
     const input = need ? takeInput(need.purpose, need.keys) : null;

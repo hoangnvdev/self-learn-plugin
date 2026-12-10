@@ -1,11 +1,14 @@
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { spawnSync } from 'node:child_process';
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { deepFreeze } from './deepFreeze.mjs';
+import { readConfig } from './home.mjs';
 import { validateDeck } from './schedule.mjs';
 
-const DEFAULT_NOTEBOOK = '~/code/self-learn-english';
+const DEFAULT_NOTEBOOK = '~/learning-notebook';
+const SETUP_SCRIPT = fileURLToPath(new URL('../setup.mjs', import.meta.url)).replaceAll('\\', '/');
 const NOTEBOOK_BRANCH = 'main';
 const BOM = '\uFEFF';
 // Only the files the skills write: `profile.md` and anything else the learner changes stay out of these commits.
@@ -17,25 +20,38 @@ const SAFE_GIT_OPTIONS = deepFreeze(['-c', 'core.hooksPath=/dev/null', '-c', 'co
 
 const buildGitArgs = (notebook, args) => [...SAFE_GIT_OPTIONS, '-C', notebook, ...args];
 
-const expandHome = (path) => path.replace(/^~(?=$|[\\/])/, () => homedir());
+export const expandHome = (path) => path.replace(/^~(?=$|[\\/])/, () => homedir());
 
-export const readGit = (notebook, ...args) => {
+// Output goes through temporary files instead of pipes: in Codex's Windows sandbox, Node may not open a pipe to a
+// child process (spawn fails with EPERM, seen with Codex 0.175.0 on 2026-12-10).
+const captureGit = (notebook, args) => {
+    const folder = mkdtempSync(join(tmpdir(), 'learning-coach-git-'));
+    const outputPath = join(folder, 'output');
+    const errorPath = join(folder, 'error');
+    const handles = [openSync(outputPath, 'w'), openSync(errorPath, 'w')];
     try {
-        return execFileSync('git', buildGitArgs(notebook, args), {
-            encoding: 'utf8',
-            stdio: ['ignore', 'pipe', 'ignore'],
-        }).trim();
-    } catch {
-        return null;
+        const { status, error } = spawnSync('git', buildGitArgs(notebook, args), { stdio: ['ignore', ...handles] });
+        if (error) throw new Error(`Git could not start: ${error.message}`);
+        return {
+            isSuccess: status === 0,
+            output: readFileSync(outputPath, 'utf8').trim(),
+            errorText: readFileSync(errorPath, 'utf8').trim(),
+        };
+    } finally {
+        handles.forEach((handle) => closeSync(handle));
+        rmSync(folder, { recursive: true, force: true });
     }
 };
 
-const runGit = (notebook, ...args) => {
-    try {
-        return execFileSync('git', buildGitArgs(notebook, args), { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-    } catch (error) {
-        throw new Error(`git ${args[0]} failed: ${String(error.stderr ?? error.message).trim()}`);
-    }
+export const readGit = (notebook, ...args) => {
+    const { isSuccess, output } = captureGit(notebook, args);
+    return isSuccess ? output : null;
+};
+
+export const runGit = (notebook, ...args) => {
+    const { isSuccess, output, errorText } = captureGit(notebook, args);
+    if (!isSuccess) throw new Error(`git ${args[0]} failed: ${errorText}`);
+    return output;
 };
 
 // Commits locally and never pushes: whether the notebook is ever published is the learner's choice.
@@ -51,9 +67,13 @@ export const commitNotebookChanges = (notebook, message) => {
 const checkIsSameFolder = (first, second) =>
     relative(realpathSync.native(first), realpathSync.native(second)) === '';
 
-export const locateNotebook = () => {
-    const notebook = resolve(expandHome(process.env.LEARNING_NOTEBOOK || DEFAULT_NOTEBOOK));
-    if (!existsSync(notebook)) throw new Error(`Notebook not found: ${notebook}`);
+export const getNotebookPath = () =>
+    resolve(expandHome(process.env.LEARNING_NOTEBOOK || readConfig().notebook || DEFAULT_NOTEBOOK));
+
+export const locateNotebook = () => validateNotebook(getNotebookPath());
+
+export const validateNotebook = (notebook) => {
+    if (!existsSync(notebook)) throw new Error(`Notebook not found: ${notebook}. To create one, run this in a terminal: node "${SETUP_SCRIPT}"`);
     const root = readGit(notebook, 'rev-parse', '--show-toplevel');
     if (!root || !checkIsSameFolder(root, notebook)) {
         throw new Error(`Notebook is not the root of a git repo: ${notebook}`);

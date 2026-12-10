@@ -1,6 +1,6 @@
 ---
 name: development-status
-description: Load where this project's development stands. Use at the start of every new conversation in this repo, before the first reply, and when the user asks about progress or next steps, or when work changes the status.
+description: Load where this project's development stands. Use at the start of every new conversation in this repo, before the first reply (except when it starts with a learning-coach command), and when the user asks about progress or next steps, or when work changes the status.
 ---
 
 # Development status

@@ -1,0 +1,17 @@
+{
+  "name": "self-learn",
+  "plugins": [
+    {
+      "name": "learning-coach",
+      "source": {
+        "source": "local",
+        "path": "./packages/codex/learning-coach"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Education"
+    }
+  ]
+}
