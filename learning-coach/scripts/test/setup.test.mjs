@@ -104,6 +104,19 @@ test('setup refuses a folder with other files and saves nothing', (context) => {
     assert.equal(existsSync(join(sandbox.home, 'app')), false);
 });
 
+test('without a notebook, the scripts print a setup command that works from any folder', (context) => {
+    const sandbox = createSandbox(context);
+    const home = join(sandbox.root, 'user');
+    mkdirSync(home);
+    const env = { ...buildEnv(sandbox), HOME: home, USERPROFILE: home };
+    const missing = spawnSync(process.execPath, [join(SCRIPTS, 'cards.mjs'), 'due'], { encoding: 'utf8', env });
+    assert.equal(missing.status, 1);
+    const [, setupPath] = /run this in a terminal: node "([^"]+)"/.exec(missing.stderr);
+    const setup = spawnSync(process.execPath, [setupPath], { encoding: 'utf8', env, cwd: home });
+    assert.equal(setup.status, 0, setup.stderr);
+    assert.ok(existsSync(join(home, 'learning-notebook', 'profile.md')));
+});
+
 test('setup refuses unknown arguments', (context) => {
     const sandbox = createSandbox(context);
     [['--path', sandbox.notebook], ['--agent', 'cursor'], ['--agent'], ['--notebook']].forEach((args) => {

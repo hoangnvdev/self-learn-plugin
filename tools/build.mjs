@@ -1,5 +1,5 @@
-import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deepFreeze } from '../learning-coach/scripts/lib/deepFreeze.mjs';
 
@@ -15,7 +15,10 @@ const CLAUDE_SCRIPTS = '${CLAUDE_PLUGIN_ROOT}/scripts';
 const APP_SCRIPTS = '$HOME/.learning-coach/app/scripts';
 const PLUGIN_MANIFEST = join('learning-coach', '.claude-plugin', 'plugin.json');
 const MARKETPLACE_MANIFEST = join('.claude-plugin', 'marketplace.json');
-const VERSION_MODULE = join('learning-coach', 'scripts', 'lib', 'version.mjs');
+const SCRIPTS_DIR = join('learning-coach', 'scripts');
+const VERSION_MODULE = join('lib', 'version.mjs');
+const TEST_FOLDER = 'test';
+const PACKAGES_DIR = 'packages';
 const CODEX_PACKAGE = 'packages/codex/learning-coach';
 const COPILOT_PACKAGE = 'packages/copilot/learning-coach';
 
@@ -49,10 +52,12 @@ const buildCopilotFrontmatter = (skill) => [
 ];
 
 // The version check comes first because the guard on these agents turns on at a session's first script call.
-const buildAppCheckLines = (version) => [
+const buildAppCheckLines = (agentName) => (version) => [
     '## 0. Check the scripts',
     '',
-    `Before anything else, run \`node "${APP_SCRIPTS}/progress.mjs" check-app ${version}\` with your shell tool, as its own command and exactly as written. If \`advice\` is not null, show it in one line and go on. If the command fails, say in one line that the learning-coach scripts are missing or out of date and that running its \`setup.mjs\` again fixes it, then stop. Otherwise do not mention this step.`,
+    `Before anything else, run \`node "${APP_SCRIPTS}/progress.mjs" check-app ${version}\` with your shell tool, as its own command and exactly as written. If \`advice\` is not null, show it in one line and go on. If the command fails, say in one line that the learning-coach scripts are missing or out of date and that setup fixes it, then stop. Otherwise do not mention this step.`,
+    '',
+    `Whenever setup is needed, show the learner this command to run in their own terminal, and never run it yourself: \`node "<plugin folder>/scripts/setup.mjs" --agent ${agentName}\`. Replace \`<plugin folder>\` with the full path of the folder two levels above the one that holds this SKILL.md.`,
     '',
     '',
 ];
@@ -126,6 +131,7 @@ export const AGENTS = deepFreeze({
         buildFrontmatter: buildClaudeFrontmatter,
         buildFirstSection: () => [],
         buildSkillFiles: () => [],
+        scriptsDirs: [],
         buildPackageFiles: () => [],
     },
     codex: {
@@ -133,8 +139,9 @@ export const AGENTS = deepFreeze({
         placeholders: OTHER_AGENT_PLACEHOLDERS,
         formatSkillCommand: (skillName) => `$learning-coach:${skillName}`,
         buildFrontmatter: buildCodexFrontmatter,
-        buildFirstSection: buildAppCheckLines,
+        buildFirstSection: buildAppCheckLines('codex'),
         buildSkillFiles: buildCodexSkillFiles,
+        scriptsDirs: [join(CODEX_PACKAGE, 'scripts')],
         buildPackageFiles: buildCodexPackageFiles,
     },
     copilot: {
@@ -142,8 +149,9 @@ export const AGENTS = deepFreeze({
         placeholders: OTHER_AGENT_PLACEHOLDERS,
         formatSkillCommand: (skillName) => `/learning-coach:${skillName}`,
         buildFrontmatter: buildCopilotFrontmatter,
-        buildFirstSection: buildAppCheckLines,
+        buildFirstSection: buildAppCheckLines('copilot'),
         buildSkillFiles: () => [],
+        scriptsDirs: [join(COPILOT_PACKAGE, 'scripts')],
         buildPackageFiles: buildCopilotPackageFiles,
     },
 });
@@ -199,10 +207,22 @@ export const renderSkill = (agent, skill, skillNames, version) => {
 
 const readRepoJson = (path) => JSON.parse(readFileSync(join(REPO_ROOT, path), 'utf8'));
 
-const buildVersionModule = (version) => ({
-    path: VERSION_MODULE,
-    text: `export const VERSION = '${version}';\n`,
-});
+const listFiles = (dir) =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+        const path = join(dir, entry.name);
+        return entry.isDirectory() ? listFiles(path) : [path];
+    });
+
+const readShippedScripts = (version) => {
+    const source = join(REPO_ROOT, SCRIPTS_DIR);
+    const scripts = listFiles(source)
+        .map((path) => relative(source, path))
+        .filter((path) => path !== VERSION_MODULE && path.split(sep)[0] !== TEST_FOLDER)
+        .map((path) => ({ path, text: readFileSync(join(source, path), 'utf8') }));
+    return [...scripts, { path: VERSION_MODULE, text: `export const VERSION = '${version}';\n` }];
+};
+
+const copyScripts = (scripts, targetDir) => scripts.map(({ path, text }) => ({ path: join(targetDir, path), text }));
 
 export const buildOutputs = (
     skills = readSourceSkills(),
@@ -210,6 +230,8 @@ export const buildOutputs = (
     marketplace = readRepoJson(MARKETPLACE_MANIFEST),
 ) => {
     const skillNames = skills.map((skill) => skill.name);
+    const scripts = readShippedScripts(plugin.version);
+    const versionModule = scripts.filter(({ path }) => path === VERSION_MODULE);
     const agentOutputs = Object.values(AGENTS).flatMap((agent) => [
         ...skills.flatMap((skill) => [
             {
@@ -218,9 +240,10 @@ export const buildOutputs = (
             },
             ...agent.buildSkillFiles(skill),
         ]),
+        ...agent.scriptsDirs.flatMap((scriptsDir) => copyScripts(scripts, scriptsDir)),
         ...agent.buildPackageFiles(plugin, marketplace),
     ]);
-    return [...agentOutputs, buildVersionModule(plugin.version)];
+    return [...agentOutputs, ...copyScripts(versionModule, SCRIPTS_DIR)];
 };
 
 // Git on Windows may check files out with CRLF, so line endings alone never make a file stale.
@@ -232,7 +255,16 @@ export const findStaleOutputs = (outputs, root = REPO_ROOT) =>
         return !existsSync(target) || unifyLineEndings(readFileSync(target, 'utf8')) !== unifyLineEndings(text);
     });
 
+// Everything in packages/ is generated, so a file the build no longer writes is left over from a removed source.
+export const findLeftovers = (outputs, root = REPO_ROOT) => {
+    const packages = join(root, PACKAGES_DIR);
+    if (!existsSync(packages)) return [];
+    const expected = new Set(outputs.map(({ path }) => join(root, path)));
+    return listFiles(packages).filter((path) => !expected.has(path)).map((path) => relative(root, path));
+};
+
 const writeOutputs = (outputs, root = REPO_ROOT) => {
+    findLeftovers(outputs, root).forEach((path) => rmSync(join(root, path)));
     outputs.forEach(({ path, text }) => {
         mkdirSync(dirname(join(root, path)), { recursive: true });
         writeFileSync(join(root, path), text);
@@ -242,9 +274,11 @@ const writeOutputs = (outputs, root = REPO_ROOT) => {
 const runCli = (args) => {
     const outputs = buildOutputs();
     if (args.includes('--check')) {
-        const stale = findStaleOutputs(outputs);
-        stale.forEach(({ path }) => console.error(`Out of date: ${path}`));
-        if (stale.length > 0) {
+        const stale = findStaleOutputs(outputs).map(({ path }) => path);
+        const leftovers = findLeftovers(outputs);
+        stale.forEach((path) => console.error(`Out of date: ${path}`));
+        leftovers.forEach((path) => console.error(`Left over: ${path}`));
+        if (stale.length + leftovers.length > 0) {
             console.error('Run: node tools/build.mjs');
             process.exitCode = 1;
         }

@@ -2,11 +2,13 @@ import { spawnSync } from 'node:child_process';
 import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { deepFreeze } from './deepFreeze.mjs';
 import { readConfig } from './home.mjs';
 import { validateDeck } from './schedule.mjs';
 
-const DEFAULT_NOTEBOOK = '~/code/self-learn-english';
+const DEFAULT_NOTEBOOK = '~/learning-notebook';
+const SETUP_SCRIPT = fileURLToPath(new URL('../setup.mjs', import.meta.url)).replaceAll('\\', '/');
 const NOTEBOOK_BRANCH = 'main';
 const BOM = '\uFEFF';
 // Only the files the skills write: `profile.md` and anything else the learner changes stay out of these commits.
@@ -71,7 +73,7 @@ export const getNotebookPath = () =>
 export const locateNotebook = () => validateNotebook(getNotebookPath());
 
 export const validateNotebook = (notebook) => {
-    if (!existsSync(notebook)) throw new Error(`Notebook not found: ${notebook}. Run setup.mjs to create one.`);
+    if (!existsSync(notebook)) throw new Error(`Notebook not found: ${notebook}. To create one, run this in a terminal: node "${SETUP_SCRIPT}"`);
     const root = readGit(notebook, 'rev-parse', '--show-toplevel');
     if (!root || !checkIsSameFolder(root, notebook)) {
         throw new Error(`Notebook is not the root of a git repo: ${notebook}`);

@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { deepFreeze } from '../../learning-coach/scripts/lib/deepFreeze.mjs';
-import { AGENTS, buildOutputs, findStaleOutputs, parseSourceSkill, readSourceSkills, renderSkill } from '../build.mjs';
+import { AGENTS, buildOutputs, findLeftovers, findStaleOutputs, parseSourceSkill, readSourceSkills, renderSkill } from '../build.mjs';
 
 const BUILD_SCRIPT = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'build.mjs');
+const REPO_ROOT = resolve(dirname(BUILD_SCRIPT), '..');
+const OTHER_AGENTS = deepFreeze(['codex', 'copilot']);
 
 const makeSource = (body, scripts = 'progress') =>
     ['---', 'name: demo', 'description: A demo.', 'argument-hint: "[x]"', `scripts: ${scripts}`, '---', body].join('\r\n');
@@ -66,6 +68,40 @@ test('skills start only when the learner asks, on every agent', () => {
         assert.match(outputs.get(`packages/copilot/learning-coach/skills/${name}/SKILL.md`), /^disable-model-invocation: true\r?$/m);
         assert.match(outputs.get(`packages/codex/learning-coach/skills/${name}/agents/openai.yaml`), /allow_implicit_invocation: false/);
     });
+});
+
+test('the Codex and Copilot packages carry every script setup needs, and no tests', () => {
+    const outputs = buildOutputMap();
+    OTHER_AGENTS.forEach((agent) => {
+        const scripts = `packages/${agent}/learning-coach/scripts`;
+        ['setup.mjs', 'cards.mjs', 'progress.mjs', 'guard/codex.mjs', 'guard/copilot.mjs', 'templates/profile.md'].forEach((path) =>
+            assert.ok(outputs.has(`${scripts}/${path}`), `${agent} ${path}`));
+        assert.equal(outputs.get(`${scripts}/lib/version.mjs`), "export const VERSION = '9.8.7';\n");
+        assert.equal([...outputs.keys()].some((path) => path.startsWith(`${scripts}/test/`)), false);
+    });
+});
+
+test('each Codex and Copilot skill names the setup command for its own agent', () => {
+    const outputs = buildOutputMap();
+    OTHER_AGENTS.forEach((agent) =>
+        readSourceSkills().forEach(({ name }) =>
+            assert.ok(outputs.get(`packages/${agent}/learning-coach/skills/${name}/SKILL.md`).includes(`/scripts/setup.mjs" --agent ${agent}\``), `${agent} ${name}`)));
+});
+
+test('the setup paths in the README name the current version', () => {
+    const { version } = JSON.parse(readFileSync(join(REPO_ROOT, 'learning-coach', '.claude-plugin', 'plugin.json'), 'utf8'));
+    const named = [...readFileSync(join(REPO_ROOT, 'README.md'), 'utf8').matchAll(/self-learn\/learning-coach\/(\d+\.\d+\.\d+)\//g)];
+    assert.ok(named.length > 0);
+    named.forEach(([path, found]) => assert.equal(found, version, path));
+});
+
+test('a generated file whose source is gone is reported as left over', (context) => {
+    const root = mkdtempSync(join(tmpdir(), 'build-'));
+    context.after(() => rmSync(root, { recursive: true, force: true }));
+    const folder = join('packages', 'codex');
+    mkdirSync(join(root, folder), { recursive: true });
+    ['kept.mjs', 'old.mjs'].forEach((name) => writeFileSync(join(root, folder, name), ''));
+    assert.deepEqual(findLeftovers([{ path: join(folder, 'kept.mjs'), text: '' }], root), [join(folder, 'old.mjs')]);
 });
 
 test('a skill with no section to put the version check before is refused', () => {
