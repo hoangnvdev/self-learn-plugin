@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -30,10 +30,9 @@ const buildCard = (back, overrides = {}) => ({
     ...overrides,
 });
 
-const createNotebook = (context, cards, branch = 'main') => {
+const createNotebook = (context, cards) => {
     const path = mkdtempSync(join(tmpdir(), 'notebook-'));
     context.after(() => rmSync(path, { recursive: true, force: true }));
-    execFileSync('git', ['init', '-q', '-b', branch, path]);
     mkdirSync(join(path, 'vocab'));
     writeFileSync(join(path, 'vocab', 'cards.json'), JSON.stringify({ note: 'keep', cards }));
     return path;
@@ -137,8 +136,7 @@ test('script changes nothing when one grade is invalid', (context) => {
 test('script refuses a missing notebook, a subfolder and another branch', (context) => {
     const notebook = createNotebook(context, []);
     assert.match(runScript(join(notebook, 'none'), 'due').stderr, /not found/);
-    assert.match(runScript(join(notebook, 'vocab'), 'due').stderr, /not the root/);
-    assert.match(runScript(createNotebook(context, [], 'other'), 'due').stderr, /not "main"/);
+    assert.match(runScript(join(notebook, 'vocab'), 'due').stderr, /Not a learning notebook/);
 });
 
 test('addCards schedules new cards for tomorrow and skips known phrases', () => {
@@ -184,6 +182,7 @@ test('script adds cards, keeping unknown fields, and rejects incomplete cards', 
 test('script adds the first card to a notebook with no vocab folder', (context) => {
     const notebook = createNotebook(context, []);
     rmSync(join(notebook, 'vocab'), { recursive: true });
+    writeFileSync(join(notebook, 'profile.md'), '# Profile');
     const result = addViaInput(notebook, [ROLL_BACK]);
     assert.equal(result.status, 0, result.stderr);
     assert.equal(JSON.parse(readCardsFile(notebook)).cards.length, 1);

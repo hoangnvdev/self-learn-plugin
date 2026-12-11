@@ -1,6 +1,6 @@
 ---
 name: english-at-work
-description: Improve the English in a PR description, commit message, Slack message or email, explain why, and log the correction to the learning notebook.
+description: Improve the English in a PR description, commit message, Slack message or email, explain why, and log the correction to the learning notebook. Best started in a separate session.
 argument-hint: "[text | my last commit message | this PR description]"
 scripts: cards progress
 ---
@@ -10,6 +10,8 @@ scripts: cards progress
 Improve one piece of work writing, teach a little from it, and log it. The learner is a busy engineer: the reply should take under a minute to read.
 
 Input: {{ARGUMENTS}}
+
+{{SESSION_ADVICE}}
 
 ## 1. Get the text
 
@@ -68,7 +70,7 @@ If the text is already good, say so, give at most one optional improvement, and 
 
 Start only after the full reply from section 2 is visible to the learner. Log what that reply says, once per submitted text, leaving out "Read aloud". Skip logging if nothing needed correcting, or if the learner asked not to log. Follow-up questions about a correction are not new corrections.
 
-1. Run `node "{{SCRIPTS}}/progress.mjs" where` with {{SHELL_TOOL}}, as its own command. It returns `notebook`, `today` and `inputFile`. If it fails (no notebook, not a git repo, not on `main`), log nothing: show its message in one line and stop. Do not create or repair the notebook.
+1. Run `node "{{SCRIPTS}}/progress.mjs" where` with {{SHELL_TOOL}}, as its own command. It returns `notebook`, `today` and `inputFile`. If it fails (such as no notebook), log nothing: show its message in one line and stop. Do not create or repair the notebook.
 2. Add the "Remember" phrase as a card. Card text never goes in a command. Write it as JSON to `inputFile`, with your file-writing tool, never through a shell command:
 
    ```json
@@ -82,9 +84,7 @@ Start only after the full reply from section 2 is visible to the learner. Log wh
    {"for": "log correction", "kind": "Slack message", "summary": "<summary>", "original": "<original>", "improved": "<improved>", "why": ["Tone: …"], "remember": ["take a look at"]}
    ```
 
-   Then run `node "{{SCRIPTS}}/progress.mjs" log correction`. It writes the entry to this month's corrections file with its key, such as `2026-12-01#c03`, and makes a local commit of the notebook files only. Nothing is pushed: whether the notebook is ever published is the learner's choice. If it reports a problem with the input file, write the file again and rerun.
-
-Never run git in the notebook yourself.
+   Then run `node "{{SCRIPTS}}/progress.mjs" log correction`. It writes the entry to this month's corrections file with its key, such as `2026-12-01#c03`. If it reports a problem with the input file, write the file again and rerun.
 
 Finish with one line saying what was saved, using the `keys` and `file` that `log correction` printed, for example: `Logged 2026-01-15#c02 to corrections/2026-01.md, 1 card added (first due 2026-01-16), saved locally.` Report any step that did not happen.
 

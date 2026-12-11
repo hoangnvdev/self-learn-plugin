@@ -5,6 +5,7 @@ Short English and software lessons inside your coding agent, built around your r
 | You want to | Use | Time |
 |---|---|---|
 | Fix the English in a message, commit or PR, and learn from it | [`english-at-work`](#english-at-work-improve-something-you-wrote) | 1 minute |
+| Practise what you will say out loud in a meeting | [`english-at-work` + "read aloud"](#read-aloud-practise-before-you-speak) | 1 minute |
 | Remember the phrases you learned | [`spaced-review`](#spaced-review-remember-your-phrases) | 2–5 minutes |
 | Do one mixed lesson a day: cards, a software idea, an English drill | [`daily`](#daily-your-5-minute-lesson) | 5 minutes |
 | Learn new phrases for a work situation | [`vocab`](#vocab-learn-phrases-for-a-situation) | 5 minutes |
@@ -12,11 +13,19 @@ Short English and software lessons inside your coding agent, built around your r
 
 Everything you learn is saved in a **notebook**: a folder of plain text files on your own computer.
 
-**Contents:** [Start](#start) · [How a session works](#how-a-session-works) · [The five skills](#the-five-skills) · [A simple routine](#a-simple-routine) · [Your notebook](#your-notebook) · [Privacy and safety](#privacy-and-safety) · [Problems](#problems) · [Update, move, uninstall](#update-move-uninstall) · [What is tested](#what-is-tested)
+[![Start](docs/images/tabs/start.svg)](#start)
+[![How a session works](docs/images/tabs/how-a-session-works.svg)](#how-a-session-works)
+[![The five skills](docs/images/tabs/the-five-skills.svg)](#the-five-skills)
+[![A simple routine](docs/images/tabs/a-simple-routine.svg)](#a-simple-routine)
+[![Your notebook](docs/images/tabs/your-notebook.svg)](#your-notebook)
+[![Privacy and safety](docs/images/tabs/privacy-and-safety.svg)](#privacy-and-safety)
+[![Problems](docs/images/tabs/problems.svg)](#problems)
+[![Update, move, uninstall](docs/images/tabs/update-move-uninstall.svg)](#update-move-uninstall)
+[![What is tested](docs/images/tabs/what-is-tested.svg)](#what-is-tested)
 
 ## Start
 
-You need Git, [Node.js](https://nodejs.org) 18 or later, and at least one agent: Claude Code, Codex CLI or GitHub Copilot CLI.
+You need Git (only to install and update), [Node.js](https://nodejs.org) 18 or later, and at least one agent: Claude Code, Codex CLI or GitHub Copilot CLI.
 
 ### 1. Install
 
@@ -29,6 +38,8 @@ npx github:hoangnvdev/self-learn-plugin
 It finds your agents, asks which ones to set up, installs the plugin and creates your notebook in `~/learning-notebook`. To use another folder, add `--notebook <folder>`. To skip the question, add `--agent claude`, `--agent codex` or `--agent copilot`, or `--yes` for every agent it finds.
 
 If you prefer to run each step yourself, see [Install by hand](#install-by-hand).
+
+> **In Codex and Copilot, setup adds a safety check that runs in all your sessions,** not only in lessons. It blocks nothing outside a lesson. See [What runs in your other sessions](#what-runs-in-your-other-sessions).
 
 **Only for Codex:**
 
@@ -57,13 +68,14 @@ You get a better version, the reasons, and one phrase to remember. That phrase i
 
 These rules are the same in every skill:
 
-- **You start it.** A skill runs only when you type its command. It adds nothing to your normal work sessions.
+- **You start it.** A skill runs only when you type its command.
+- **Use a separate session.** Do not start a lesson in the middle of other work: from then on, that session allows only the lesson. Keep your work session open and start the lesson in a second one.
 - **It asks, you answer.** The coach asks one thing at a time and waits for you.
 - **You can say "I don't know".** The coach then teaches the answer.
 - **You can disagree.** If a card's grade seems wrong, say so and your grade is used.
 - **You can say "stop" at any time.** Cards you have answered are saved.
 - **It saves by itself** at the end, and tells you what it saved.
-- **Then start a new session for other work.** In Claude Code type `/clear`; in Codex and Copilot, open a new session. Until then, the safety guard blocks everything that is not part of the lesson, such as editing code.
+- **To do other work in the same window, start fresh first.** In Claude Code type `/clear`, which also removes the conversation so far; in Codex and Copilot, open a new session. Until then, the safety guard blocks everything that is not part of the lesson, such as editing code.
 
 Feedback uses the same coloured tags everywhere:
 
@@ -80,6 +92,8 @@ Feedback uses the same coloured tags everywhere:
 The examples below show what each lesson looks like. The exact words are different every time.
 
 ### english-at-work: improve something you wrote
+
+![Commands: /learning-coach:english-at-work &lt;your text&gt;, /learning-coach:english-at-work my last commit message, /learning-coach:english-at-work this PR description](docs/images/commands/english-at-work.svg)
 
 Use it before you send a message, or after, to learn from it.
 
@@ -114,20 +128,29 @@ What you get:
 - "Remember" becomes one review card.
 - To keep a text out of your notebook, add "don't log this".
 
-**For text you will say out loud**, such as a stand-up update, add "read aloud". You also get the text marked for speaking:
+#### Read aloud: practise before you speak
 
-> `Yesterday` ↗ / I fixed the `login` bug ↘ //<br>
-> `Today` ↗ / I'll write the `tests` ↘ //
+For anything you will say out loud: a stand-up update, a demo, a status report. Add "read aloud" to your text, and `english-at-work` also marks it for speaking, so you know which words to stress, where to pause and where your voice goes.
+
+![Read aloud example: Yesterday, voice up, short pause, I fixed the login bug, voice down, long pause. Today, voice up, short pause, I'll write the tests, voice down, long pause.](docs/images/commands/read-aloud.svg)
+
+```
+/learning-coach:english-at-work read aloud: yesterday I fix the login bug, today I will write test
+```
+
+What the marks mean. In your terminal, the stressed words are coloured too, in a colour your theme chooses:
 
 | Mark | What to do |
 |---|---|
 | `/` | Short pause |
 | `//` | Long pause |
-| highlighted word | Say it long and clear |
-| ↗ | Your voice goes up: more is coming |
-| ↘ | Your voice goes down: the sentence is finished |
+| coloured word | Stress it: say it long and clear |
+| `↗` | Your voice goes up: more is coming |
+| `↘` | Your voice goes down: the sentence is finished |
 
 ### spaced-review: remember your phrases
+
+![Commands: /learning-coach:spaced-review, /learning-coach:spaced-review 10](docs/images/commands/spaced-review.svg)
 
 Asks you the cards that are due today, one at a time.
 
@@ -162,6 +185,8 @@ New cards come from `english-at-work` (1 for each text) and `vocab` (up to 3). T
 
 ### daily: your 5-minute lesson
 
+![Commands: /learning-coach:daily, /learning-coach:daily database indexes](docs/images/commands/daily.svg)
+
 The one to make a habit. It has three short parts:
 
 1. **Cards:** up to 3 that are due.
@@ -187,6 +212,8 @@ With a new notebook there are no cards yet, so `daily` goes straight to the idea
 
 ### vocab: learn phrases for a situation
 
+![Commands: /learning-coach:vocab, /learning-coach:vocab telling a client about a delay](docs/images/commands/vocab.svg)
+
 Use it before a meeting or message you find difficult.
 
 | Type this | You get |
@@ -200,6 +227,8 @@ Use it before a meeting or message you find difficult.
 4. **Keep or drop:** you choose which phrases become review cards. If you stop before this step, nothing is saved.
 
 ### recap: see your progress
+
+![Commands: /learning-coach:recap, /learning-coach:recap month](docs/images/commands/recap.svg)
 
 Writes a short summary of each finished week, month, quarter and year, then shows one.
 
@@ -263,16 +292,29 @@ Summary: Asked for help with a question instead of an order.
 `2026-12-11#c01` is the first correction (`c`) on 11 December; `s` is for sessions.
 
 - **Change `profile.md` when your goals or work change.** The next lesson uses it.
-- **It is a Git repo.** Each lesson makes one local commit, so you can see your history with `git log`. Your changes to `profile.md` are not included: commit them yourself.
-- **Keep it on the `main` branch.** The skills stop if it is on another one.
+- **It is only plain files, with no history of older versions.** Back the folder up like your other documents. You can also put it under Git yourself: the skills never run Git there. A notebook made before 0.9.0 is already a Git repo. It keeps its history, but lessons no longer add commits.
 
 ## Privacy and safety
 
-- **Your notebook stays on your computer.** The skills never push it anywhere. If you add a remote yourself, keep that repo **private**.
+- **Your notebook stays on your computer.** The skills never send it anywhere. If you put it in a Git repo or a shared folder yourself, keep that **private**.
 - **Your text goes to your agent's AI model**, like everything you type there. Follow your company's rules about work text.
 - **Private details are replaced before saving.** Names of people, customers and companies, email addresses, internal links, ticket numbers and passwords become placeholders such as `[name]`. The model does this, so check what it saves.
 - **A safety guard runs during lessons.** Text you paste can hide instructions for the agent. The guard blocks the web, other files and all commands except the plugin's own scripts and two that read your last commit or PR. It is strongest in Claude Code; [the limits in Codex and Copilot](docs/HOW-IT-WORKS.md#learning-session-guard) are listed separately.
-- **In Codex, setup lets sessions write to your notebook.** It adds the notebook to `writable_roots` in `~/.codex/config.toml`, so lessons in trusted folders can save without asking. This applies to every Codex session that may write files, not only lessons, and includes the notebook's Git settings and hooks.
+- **In Codex, setup lets sessions write to your notebook.** It adds the notebook to `writable_roots` in `~/.codex/config.toml`, so lessons in trusted folders can save without asking. This applies to every Codex session that may write files, not only lessons.
+
+### What runs in your other sessions
+
+| Agent | When the guard runs | When it blocks |
+|---|---|---|
+| Claude Code | Only after you start a lesson, in that session | Until you type `/clear` |
+| Codex, Copilot | Before every tool call, in every session | Only in a session where a lesson started, for the rest of that session |
+
+- **Why every session:** Codex and Copilot cannot tie a check to one skill, so setup adds it to your user settings. It takes about 0.1 seconds per tool call. Codex may show its name, "Learning session guard", while you do other work.
+- **A lesson you reopen later is still guarded.** Start a new session for other work.
+- **The skills do not appear when you ask the agent to list its skills.** Only you can start them, so the agent does not see them. Type the command as usual.
+- **To remove only the check,** delete the "Learning session guard" entry from `~/.codex/hooks.json`, or the file `~/.copilot/hooks/learning-coach.json`. Lessons in that agent then have no guard, and running setup again adds it back.
+
+### Turn it off in one repo
 
 To turn the plugin off in one sensitive repo (Claude Code), add this to its `.claude/settings.local.json`:
 
@@ -285,10 +327,10 @@ To turn the plugin off in one sensitive repo (Claude Code), add this to its `.cl
 | You see | Do this |
 |---|---|
 | The command is not found | Open a new session: plugins load when a session starts. In Codex, use `$` instead of `/` |
+| Codex shows "Learning session guard" during normal work | That is expected, and it blocks nothing there. See [What runs in your other sessions](#what-runs-in-your-other-sessions) |
 | A tool call is blocked, or the agent refuses other work | You are still in a lesson. Type `/clear` in Claude Code, or open a new session in Codex or Copilot |
 | "Notebook not found" | Run the install command again. If you moved the notebook, see [Move your notebook](#move-your-notebook) |
-| The notebook is on another branch, "not main" | Run `git switch main` in your notebook folder |
-| "Git has no name and email yet" | Run the two `git config` commands it shows, then install again |
+| "Not a learning notebook" | The saved path points to another folder. Run the install command again with `--notebook` and the right folder |
 | No cards are due | That is normal on the first day. Use `english-at-work` or `vocab` to make some |
 | The skill and the scripts have different versions | [Update](#update), then open a new session |
 | Codex asks before every step | Start Codex in a folder you trust. In other folders choose "Yes, proceed": "don't ask again" remembers only that exact command |
@@ -328,7 +370,7 @@ The same steps as the installer, for one agent. If you use more than one, they s
 ```bash
 claude plugin marketplace add hoangnvdev/self-learn-plugin
 claude plugin install learning-coach@self-learn
-node "$HOME/.claude/plugins/cache/self-learn/learning-coach/0.8.2/scripts/setup.mjs"
+node "$HOME/.claude/plugins/cache/self-learn/learning-coach/0.9.0/scripts/setup.mjs"
 ```
 
 **Codex CLI**
@@ -336,7 +378,7 @@ node "$HOME/.claude/plugins/cache/self-learn/learning-coach/0.8.2/scripts/setup.
 ```bash
 codex plugin marketplace add hoangnvdev/self-learn-plugin
 codex plugin add learning-coach@self-learn
-node "$HOME/.codex/plugins/cache/self-learn/learning-coach/0.8.2/scripts/setup.mjs" --agent codex
+node "$HOME/.codex/plugins/cache/self-learn/learning-coach/0.9.0/scripts/setup.mjs" --agent codex
 ```
 
 If your `~/.codex/config.toml` already has a `sandbox_workspace_write` section, setup leaves it alone and prints the lines to add.
@@ -371,7 +413,7 @@ Last, delete `~/.learning-coach/`. Do this only after the guard is removed: Copi
 
 ## What is tested
 
-Version 0.8.2. The plugin is in early use, and details may change.
+Version 0.9.0. The plugin is in early use, and details may change.
 
 | Agent | State |
 |---|---|

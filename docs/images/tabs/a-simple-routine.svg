@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 154 36" width="154" height="36" role="img" aria-labelledby="title">
+  <title id="title">A simple routine</title>
+  <path d="M1 36V11A10 10 0 0 1 11 1H143A10 10 0 0 1 153 11V36z" fill="#0d1117" stroke="#30363d"/>
+  <path d="M0 34.5H154" stroke="#c4b5fd" stroke-width="3"/>
+  <text x="77" y="23" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#c4b5fd">A simple routine</text>
+</svg>

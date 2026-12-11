@@ -7,6 +7,12 @@ export const MARKETPLACE = 'self-learn';
 export const PLUGIN = 'learning-coach';
 const PLUGIN_ID = `${PLUGIN}@${MARKETPLACE}`;
 
+// The whole source must match: a fork or another host can hold this repository's name inside a longer one.
+const OWN_SOURCE = new RegExp(`^(?:GitHub: |https://github\\.com/|ssh://git@github\\.com/|git@github\\.com:)?${REPOSITORY}(?:\\.git)?/?$`, 'i');
+
+const checkIsOwnMarketplace = ({ repo, url, source, marketplaceSource }) =>
+    [repo, url, source, marketplaceSource?.source].some((value) => typeof value === 'string' && OWN_SOURCE.test(value));
+
 const getAgentHome = (variable, folder) => resolve(process.env[variable] || join(homedir(), folder));
 
 const findVersionedPlugin = (home, version) => join(home, 'plugins', 'cache', MARKETPLACE, PLUGIN, version);
@@ -74,7 +80,7 @@ const prepareMarketplace = (agent, run) => {
         return;
     }
     // Another source under this name may be someone else's plugin or a developer's local folder, so it is never replaced.
-    if (!JSON.stringify(existing).includes(REPOSITORY)) {
+    if (!checkIsOwnMarketplace(existing)) {
         throw new Error(`A marketplace named "${MARKETPLACE}" is already there from another source, so nothing was changed. Remove it first with: ${agent.command} plugin marketplace remove ${MARKETPLACE}`);
     }
     runStep(agent, agent.refreshArgs, run);

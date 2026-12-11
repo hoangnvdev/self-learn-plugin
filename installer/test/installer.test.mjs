@@ -35,7 +35,11 @@ const createRunner = (name, marketplaces, answers = {}) => {
     return { run, calls };
 };
 
-const OURS = deepFreeze({ name: 'self-learn', source: `https://github.com/${REPOSITORY}.git` });
+const MARKETPLACE_BUILDERS = deepFreeze({
+    claude: (repository) => ({ name: 'self-learn', source: 'github', repo: repository, installLocation: 'C:/x' }),
+    codex: (repository) => ({ name: 'self-learn', root: 'C:/x', marketplaceSource: { sourceType: 'git', source: `https://github.com/${repository}.git` } }),
+    copilot: (repository) => ({ name: 'self-learn', source: `GitHub: ${repository}`, isDefault: false }),
+});
 
 test('a first install adds the marketplace, and a later one refreshes it, in every agent', () => {
     Object.entries(AGENTS).forEach(([name, agent]) => {
@@ -44,7 +48,7 @@ test('a first install adds the marketplace, and a later one refreshes it, in eve
         assert.equal(version, VERSION);
         assert.match(setupScript.replaceAll('\\', '/'), /self-learn\/learning-coach\/(9\.8\.7\/)?scripts\/setup\.mjs$/);
         assert.ok(first.calls.includes(`plugin marketplace add ${REPOSITORY}`), name);
-        const again = createRunner(name, [OURS]);
+        const again = createRunner(name, [MARKETPLACE_BUILDERS[name](REPOSITORY)]);
         installPlugin(agent, again.run);
         assert.equal(again.calls.includes(`plugin marketplace add ${REPOSITORY}`), false, name);
         assert.ok(again.calls.includes(agent.refreshArgs.join(' ')), name);
@@ -53,9 +57,20 @@ test('a first install adds the marketplace, and a later one refreshes it, in eve
 
 test('a marketplace of the same name from another source is left alone', () => {
     Object.entries(AGENTS).forEach(([name, agent]) => {
-        const { run, calls } = createRunner(name, [{ name: 'self-learn', source: 'C:/code/my-fork' }]);
-        assert.throws(() => installPlugin(agent, run), /another source, so nothing was changed/);
-        assert.deepEqual(calls, ['plugin marketplace list --json'], name);
+        const others = [
+            MARKETPLACE_BUILDERS[name](`${REPOSITORY}-evil`),
+            MARKETPLACE_BUILDERS[name](`evil/${REPOSITORY}`),
+            { name: 'self-learn', source: 'C:/code/my-fork' },
+            { name: 'self-learn', source: `Local: C:/${REPOSITORY}` },
+            { name: 'self-learn', source: 'directory', path: `C:/${REPOSITORY}`, installLocation: REPOSITORY },
+            { name: 'self-learn', source: `https://evil.example/${REPOSITORY}.git` },
+            { name: 'self-learn', source: `https://github.com.evil.example/${REPOSITORY}` },
+        ];
+        others.forEach((other) => {
+            const { run, calls } = createRunner(name, [other]);
+            assert.throws(() => installPlugin(agent, run), /another source, so nothing was changed/, JSON.stringify(other));
+            assert.deepEqual(calls, ['plugin marketplace list --json'], name);
+        });
     });
 });
 

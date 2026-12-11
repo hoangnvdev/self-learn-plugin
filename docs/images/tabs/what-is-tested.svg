@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 138 36" width="138" height="36" role="img" aria-labelledby="title">
+  <title id="title">What is tested</title>
+  <path d="M1 36V11A10 10 0 0 1 11 1H127A10 10 0 0 1 137 11V36z" fill="#0d1117" stroke="#30363d"/>
+  <path d="M0 34.5H138" stroke="#a3e635" stroke-width="3"/>
+  <text x="69" y="23" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#a3e635">What is tested</text>
+</svg>

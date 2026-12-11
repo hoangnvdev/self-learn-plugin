@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 70 36" width="70" height="36" role="img" aria-labelledby="title">
+  <title id="title">Start</title>
+  <path d="M1 36V11A10 10 0 0 1 11 1H59A10 10 0 0 1 69 11V36z" fill="#0d1117" stroke="#30363d"/>
+  <path d="M0 34.5H70" stroke="#4ade80" stroke-width="3"/>
+  <text x="35" y="23" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#4ade80">Start</text>
+</svg>
