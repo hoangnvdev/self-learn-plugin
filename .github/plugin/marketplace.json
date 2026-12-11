@@ -11,7 +11,7 @@
       "name": "learning-coach",
       "source": "./packages/copilot/learning-coach",
       "description": "Short English and software learning sessions built around real work, with progress saved to a personal notebook repo.",
-      "version": "0.8.1"
+      "version": "0.8.2"
     }
   ]
 }
