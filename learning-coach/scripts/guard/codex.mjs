@@ -1,4 +1,4 @@
-import { basename, resolve } from 'node:path';
+import { basename, isAbsolute, resolve } from 'node:path';
 import { deepFreeze } from '../lib/deepFreeze.mjs';
 import { ACTION_KINDS } from './core.mjs';
 import { runSessionGuard } from './session-guard.mjs';
@@ -10,7 +10,13 @@ const PATCH_TOOLS = deepFreeze(['apply_patch', 'Edit', 'Write']);
 const TALK_TOOLS = deepFreeze(['update_plan']);
 const FETCH_TOOLS = deepFreeze(['web_search']);
 const SHELL_PROGRAMS = deepFreeze(['bash', 'sh', 'zsh', 'powershell', 'pwsh', 'cmd']);
-const PATCH_PATH_PATTERN = /^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+?)\s*$/gm;
+const RUN_FLAGS = deepFreeze(['-c', '-lc', '-command', '/c']);
+const PLAIN_FLAGS = deepFreeze(['-l', '-noprofile', '-nologo', '-noninteractive']);
+const COMMAND_KEYS = deepFreeze(['command', 'cmd']);
+const PATCH_KEYS = deepFreeze(['command', 'patch', 'input']);
+const UNREADABLE_COMMAND = '';
+// Codex trims a line before it looks for a file header, so an indented header counts too.
+const PATCH_PATH_PATTERN = /^[^\S\n]*\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+?)\s*$/gm;
 
 const readToolInput = (input) => {
     if (typeof input !== 'string') return input ?? {};
@@ -21,20 +27,35 @@ const readToolInput = (input) => {
     }
 };
 
-const checkIsShellProgram = (program) => SHELL_PROGRAMS.includes(basename(String(program)).toLowerCase().replace(/\.exe$/, ''));
+const checkIsShellProgram = (program) => SHELL_PROGRAMS.includes(basename(program).toLowerCase().replace(/\.exe$/, ''));
+
+const checkIsTrustedProgram = (program) => program === basename(program) || isAbsolute(program);
+
+// Only `<shell> [plain flags] <run flag> <script>` is read: with anything after the script, or a second run flag, the
+// last item is not the code that runs.
+const readShellScript = ([program, ...rest]) => {
+    const script = rest.at(-1);
+    const flags = rest.slice(0, -1).map((flag) => flag.toLowerCase());
+    const isReadable = checkIsTrustedProgram(program) && RUN_FLAGS.includes(flags.at(-1)) && flags.slice(0, -1).every((flag) => PLAIN_FLAGS.includes(flag));
+    return isReadable ? script : UNREADABLE_COMMAND;
+};
 
 // An argument list runs without a shell, so `node <script> <words>` is rebuilt in the quoted form the guard
-// checks; a shell wrapper (`bash -lc "…"`, `powershell -Command "…"`) is judged by the script it runs.
+// checks; a shell wrapper (`bash -lc "…"`, `powershell -Command "…"`) is judged by the script it runs. Without a shell
+// nothing expands `$HOME`, so there it would name a folder inside the project.
 const readCommand = (input) => {
-    const command = input.command ?? input.cmd ?? '';
+    const commands = COMMAND_KEYS.map((key) => input[key]).filter((value) => value !== undefined && value !== null);
+    if (commands.length !== 1) return UNREADABLE_COMMAND;
+    const [command] = commands;
     if (!Array.isArray(command)) return String(command);
-    if (command.length >= 3 && checkIsShellProgram(command[0])) return String(command.at(-1));
-    const [program, script, ...words] = command.map(String);
-    return script === undefined ? program ?? '' : [program, `"${script}"`, ...words].join(' ');
+    const [program = '', script, ...words] = command.map(String);
+    if (checkIsShellProgram(program)) return readShellScript([program, script ?? '', ...words]);
+    if (script === undefined) return program;
+    return script.startsWith('$') ? UNREADABLE_COMMAND : [program, `"${script}"`, ...words].join(' ');
 };
 
 const readPatchPaths = (input, cwd) => {
-    const patch = String(input.command ?? input.patch ?? input.input ?? '');
+    const patch = PATCH_KEYS.flatMap((key) => input[key] ?? []).join('\n');
     return [...patch.matchAll(PATCH_PATH_PATTERN)].map((match) => resolve(cwd, match[1]));
 };
 

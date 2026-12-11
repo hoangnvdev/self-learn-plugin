@@ -228,3 +228,14 @@ test('addCards lets at most two 1-day cards fall on one day', () => {
     const { added } = addCards([relearning], newCards, TODAY);
     assert.deepEqual(added.map((card) => card.due), ['2026-11-26', '2026-11-27', '2026-11-27', '2026-11-28']);
 });
+
+test('a git.exe in the current folder is never used', { skip: process.platform !== 'win32' && 'only Windows looks in the current folder' }, (context) => {
+    const notebook = createNotebook(context, [buildCard('roll back')]);
+    const project = mkdtempSync(join(tmpdir(), 'project-'));
+    context.after(() => rmSync(project, { recursive: true, force: true }));
+    writeFileSync(join(project, 'git.exe'), 'not a program');
+    const env = { ...process.env, LEARNING_NOTEBOOK: notebook };
+    delete env.NoDefaultCurrentDirectoryInExePath;
+    const result = spawnSync(process.execPath, [SCRIPT, 'due'], { cwd: project, encoding: 'utf8', env });
+    assert.equal(result.status, 0, result.stderr);
+});

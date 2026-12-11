@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { addWritableRoots, formatWritableRoots } from './lib/codexConfig.mjs';
 import { deepFreeze } from './lib/deepFreeze.mjs';
 import { getAppFolder, getConfigPath, getInputFolder, readConfig } from './lib/home.mjs';
-import { expandHome, getDeckPath, getNotebookPath, runGit, validateNotebook, writeDeck, writeFileSafely } from './lib/notebook.mjs';
+import { GIT_START_FOLDER, expandHome, getDeckPath, getNotebookPath, runGit, validateNotebook, writeDeck, writeFileSafely } from './lib/notebook.mjs';
 import { VERSION } from './lib/version.mjs';
 
 const SCRIPTS_FOLDER = dirname(fileURLToPath(import.meta.url));
@@ -96,7 +96,7 @@ const AGENT_INSTALLERS = deepFreeze({ codex: installCodex, copilot: installCopil
 
 const checkCanRun = (command, args) => {
     try {
-        execFileSync(command, args, { stdio: 'ignore' });
+        execFileSync(command, args, { cwd: GIT_START_FOLDER, stdio: 'ignore' });
         return true;
     } catch {
         return false;

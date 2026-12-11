@@ -7,6 +7,7 @@ export const ACTION_KINDS = deepFreeze({
     shell: 'shell',
     read: 'read',
     write: 'write',
+    search: 'search',
     fetch: 'fetch',
     mcp: 'mcp',
     delegate: 'delegate',
@@ -17,11 +18,12 @@ export const ACTION_KINDS = deepFreeze({
 const SCRIPT_NAMES = deepFreeze(['cards.mjs', 'progress.mjs']);
 // english-at-work reads the learner's own commit or PR text; only these exact read-only forms are let through.
 const FIXED_COMMANDS = deepFreeze(['git log -1 --format=%B', 'gh pr view --json title,body']);
-// A double-quoted path may hold no `$` or backtick, and the words after it no shell syntax at all, so nothing
-// in the command can expand or chain into a second command. The one exception is a leading `$HOME/`, which
-// bash and PowerShell both expand to the home folder: skills for agents without a plugin-root variable reach
-// the app copy that way, and the guard expands it the same way before comparing paths.
-const SCRIPT_COMMAND = /^node\s+"((?:\$HOME[\\/])?[^"$`]+)"((?:\s+[A-Za-z0-9=#._-]+)*)\s*$/;
+// The path lists the characters it accepts instead of the ones it refuses: PowerShell also ends a string at a curly
+// quote, so a list of refused characters is easy to leave incomplete. Words are split by spaces and tabs only, because
+// a line break starts a second command. The one `$` let through is a leading `$HOME/`, which bash and PowerShell
+// both expand to the home folder: skills for agents without a plugin-root variable reach the app copy that way, and
+// the guard expands it the same way before comparing paths.
+const SCRIPT_COMMAND = /^node[ \t]+"((?:\$HOME[\\/])?[\p{L}\p{M}\p{N} _.,:\\/()'~@+&=#-]+)"(?:[ \t]+[A-Za-z0-9=#._-]+)*$/u;
 const HOME_PREFIX = /^\$HOME(?=[\\/])/;
 
 const allow = () => ({ allowed: true, reason: '' });
@@ -79,6 +81,7 @@ const JUDGES = deepFreeze({
     [ACTION_KINDS.shell]: judgeShell,
     [ACTION_KINDS.read]: (action, scope) => judgePaths(action, scope.fileFolders, 'read'),
     [ACTION_KINDS.write]: (action, scope) => judgePaths(action, scope.fileFolders, 'write'),
+    [ACTION_KINDS.search]: () => deny('No file search during a learning session: the scripts report every path a skill needs.'),
     [ACTION_KINDS.talk]: allow,
     [ACTION_KINDS.fetch]: () => deny('No network access during a learning session.'),
     [ACTION_KINDS.mcp]: () => deny('No MCP tools during a learning session.'),

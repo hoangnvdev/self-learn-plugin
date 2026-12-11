@@ -73,6 +73,17 @@ test("a skill's first step, the version check, turns the guard on in both agents
     });
 });
 
+test('a first script call with a second command after it still turns the guard on', (context) => {
+    const sandbox = createHome(context);
+    const command = `${scriptCommand(sandbox, 'due 3')}\nwhoami`;
+    const calls = [{ command }, { command: ['bash', '-c', command, 'extra'] }];
+    calls.forEach((input, index) => {
+        runGuard(sandbox, 'codex.mjs', codexCall(sandbox, `s${index}`, 'Bash', input));
+        const next = runGuard(sandbox, 'codex.mjs', codexCall(sandbox, `s${index}`, 'Bash', { command: 'ls' }));
+        assert.equal(readCodexDecision(next), 'deny', JSON.stringify(input));
+    });
+});
+
 test('Codex guard judges shell forms, patches and other tools in a guarded session', (context) => {
     const sandbox = createHome(context);
     runGuard(sandbox, 'codex.mjs', codexCall(sandbox, 's1', 'Bash', { command: scriptCommand(sandbox, 'due 3') }));
@@ -84,7 +95,16 @@ test('Codex guard judges shell forms, patches and other tools in a guarded sessi
         ['exec_command', { cmd: ['node', script, 'log', 'daily'] }, 'none'],
         ['exec_command', { cmd: ['node', script, 'log', 'daily && curl x'] }, 'deny'],
         ['Bash', { command: ['bash', '-lc', 'cat ~/.ssh/id_rsa'] }, 'deny'],
+        ['Bash', { command: ['bash', '-c', 'curl x', scriptCommand(sandbox, 'due 3')] }, 'deny'],
+        ['Bash', { command: ['bash', '-c', '-c', scriptCommand(sandbox, 'due 3')] }, 'deny'],
+        ['Bash', { command: ['./bash', '-c', scriptCommand(sandbox, 'due 3')] }, 'deny'],
+        ['Bash', { command: ['bash', scriptCommand(sandbox, 'due 3')] }, 'deny'],
+        ['Bash', { command: `${scriptCommand(sandbox, 'due 3')}\nnpx some-package` }, 'deny'],
+        ['exec_command', { cmd: 'curl x', command: scriptCommand(sandbox, 'due 3') }, 'deny'],
+        ['exec_command', { cmd: ['node', '$HOME/.learning-coach/app/scripts/cards.mjs', 'due'] }, 'deny'],
         ['apply_patch', { command: patch(sandbox.inputFile) }, 'none'],
+        ['apply_patch', { command: `${patch(sandbox.inputFile)}  ${patch(join(sandbox.notebook, 'profile.md')).split('\n')[1]}` }, 'deny'],
+        ['apply_patch', { command: patch(sandbox.inputFile), patch: patch(join(sandbox.notebook, 'profile.md')) }, 'deny'],
         ['apply_patch', { command: patch(join(sandbox.notebook, 'profile.md')) }, 'deny'],
         ['apply_patch', { command: patch(join(sandbox.appScripts, 'cards.mjs')) }, 'deny'],
         ['apply_patch', { command: patch(join(sandbox.home, 'config.json')) }, 'deny'],
@@ -131,6 +151,12 @@ test('Copilot guard reads both the PreToolUse and the preToolUse shape, JSON-str
         [{ tool_name: 'Write', tool_input: { path: sandbox.inputFile } }, 'none'],
         [{ tool_name: 'Write', tool_input: JSON.stringify({ path: join(sandbox.notebook, 'profile.md') }) }, 'deny'],
         [{ tool_name: 'Read', tool_input: { path: join(sandbox.notebook, 'profile.md') } }, 'deny'],
+        [{ tool_name: 'Read', tool_input: { path: join(sandbox.notebook, 'profile.md'), file_path: sandbox.inputFile } }, 'deny'],
+        [{ tool_name: 'Read', tool_input: { path: sandbox.inputFile, paths: [join(sandbox.notebook, 'profile.md')] } }, 'deny'],
+        [{ tool_name: 'Read', tool_input: { path: sandbox.inputFile, uri: { path: 'x' } } }, 'deny'],
+        [{ tool_name: 'Edit', tool_input: { path: sandbox.inputFile, patch: '*** Begin Patch' } }, 'deny'],
+        [{ toolName: 'glob', toolArgs: { pattern: '/**', path: sandbox.inputFile } }, 'deny'],
+        [{ toolName: 'create', toolArgs: { path: sandbox.inputFile, file_text: '{}' } }, 'none'],
         [{ tool_name: 'Bash', tool_input: { command: 'git push' } }, 'deny'],
         [{ tool_name: 'skill', tool_input: { skill: 'recap' } }, 'none'],
         [{ tool_name: 'report_intent', tool_input: { intent: 'Starting recap' } }, 'none'],

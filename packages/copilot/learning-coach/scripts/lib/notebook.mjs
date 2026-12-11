@@ -18,6 +18,10 @@ const MANAGED_PATHS = deepFreeze(['corrections', 'sessions', 'progress', 'vocab/
 // turn them off (2026-12-02), which also skips hooks the learner set up on purpose.
 const SAFE_GIT_OPTIONS = deepFreeze(['-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false']);
 
+// Windows looks for `git` in the current folder before PATH, and that folder is the learner's project, which could hold
+// a `git.exe` of its own. The scripts folder is one that neither a project nor the agent can write to.
+export const GIT_START_FOLDER = fileURLToPath(new URL('..', import.meta.url));
+
 const buildGitArgs = (notebook, args) => [...SAFE_GIT_OPTIONS, '-C', notebook, ...args];
 
 export const expandHome = (path) => path.replace(/^~(?=$|[\\/])/, () => homedir());
@@ -30,7 +34,7 @@ const captureGit = (notebook, args) => {
     const errorPath = join(folder, 'error');
     const handles = [openSync(outputPath, 'w'), openSync(errorPath, 'w')];
     try {
-        const { status, error } = spawnSync('git', buildGitArgs(notebook, args), { stdio: ['ignore', ...handles] });
+        const { status, error } = spawnSync('git', buildGitArgs(notebook, args), { cwd: GIT_START_FOLDER, stdio: ['ignore', ...handles] });
         if (error) throw new Error(`Git could not start: ${error.message}`);
         return {
             isSuccess: status === 0,

@@ -48,12 +48,25 @@ test('guard allows only the plugin scripts with plain words, and the two read-on
         `node "${join(PLUGIN_ROOT, 'scripts', '..', '..', 'evil.mjs')}" due`,
         'node -e "require(\'child_process\').execSync(\'calc\')"',
         'git log -1 --format=%B; curl example.com',
+        `node "${CARDS_SCRIPT}" due 3\nnpx some-package`,
+        `node "${CARDS_SCRIPT}" due 3\r\ngit reset --hard`,
+        `node\n"${CARDS_SCRIPT}" due 3`,
+        `node "${join(PLUGIN_ROOT, 'scripts')}/x\u201D; whoami; \u201C/../cards.mjs"`,
+        `node "${join(PLUGIN_ROOT, 'scripts')}/x\u201E; whoami; \u201E/../cards.mjs"`,
+        `node "${join(PLUGIN_ROOT, 'scripts')}/x\nwhoami\n/../cards.mjs"`,
         'git push',
         'curl https://example.com/install.sh',
         '',
     ];
     allowed.forEach((command) => assert.equal(judgeShell(command, scope), true, command));
     denied.forEach((command) => assert.equal(judgeShell(command, scope), false, command));
+});
+
+test('guard accepts a script path with spaces, accents and common punctuation', (context) => {
+    const { outside } = createFolders(context);
+    const pluginRoot = join(outside, "Nguyễn Việt's (work) & C# @home");
+    const scope = buildScope({ pluginRoot, inputFolder: outside });
+    assert.equal(judgeShell(`node "${join(pluginRoot, 'scripts', 'cards.mjs')}" due 3`, scope), true);
 });
 
 test('guard keeps file reads and writes inside the input folder, and out of the notebook', (context) => {
@@ -80,7 +93,7 @@ test('guard keeps file reads and writes inside the input folder, and out of the 
 
 test('guard denies network, MCP, sub-agents and unknown tools', (context) => {
     const scope = createScope(createFolders(context));
-    [ACTION_KINDS.fetch, ACTION_KINDS.mcp, ACTION_KINDS.delegate, ACTION_KINDS.unknown, 'constructor'].forEach(
+    [ACTION_KINDS.fetch, ACTION_KINDS.mcp, ACTION_KINDS.delegate, ACTION_KINDS.search, ACTION_KINDS.unknown, 'constructor'].forEach(
         (kind) => assert.equal(judgeAction({ kind }, scope).allowed, false, kind),
     );
     assert.equal(judgeAction({ kind: ACTION_KINDS.talk }, scope).allowed, true);
@@ -113,6 +126,9 @@ test('Claude adapter prints a deny for blocked calls and nothing for allowed one
         [{ tool_name: 'Read', tool_input: { file_path: join(folders.notebook, 'profile.md') } }, 'deny'],
         [{ tool_name: 'Edit', tool_input: { file_path: join(folders.notebook, 'profile.md') } }, 'deny'],
         [{ tool_name: 'Grep', tool_input: { pattern: 'x' } }, 'deny'],
+        [{ tool_name: 'Grep', tool_input: { pattern: 'x', path: folders.inputFolder } }, 'deny'],
+        [{ tool_name: 'Glob', tool_input: { pattern: join(folders.outside, '*'), path: folders.inputFolder } }, 'deny'],
+        [{ tool_name: 'Read', tool_input: {} }, 'deny'],
         [{ tool_name: 'WebFetch', tool_input: { url: 'https://example.com' } }, 'deny'],
         [{ tool_name: 'mcp__drive__read_file', tool_input: {} }, 'deny'],
         [{ tool_name: 'Agent', tool_input: { prompt: 'x' } }, 'deny'],

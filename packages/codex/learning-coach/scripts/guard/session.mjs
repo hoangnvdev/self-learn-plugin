@@ -11,6 +11,10 @@ const MISSING_SESSION_ID = 'no-session-id';
 // the first script call, so the window in which a skill runs unguarded is as small as the agent allows.
 const SKILL_FILE_PATTERN = /learning-coach[\\/].*skills[\\/]+[a-z-]+[\\/]+SKILL\.md/i;
 
+// Wider than what the guard allows: a script call it would refuse, such as one with a second command after it, must
+// still turn the guard on, or that call would start a session that stays unguarded.
+const SCRIPT_CALL_PATTERN = /\bnode\b.*\bapp[\\/]+scripts[\\/]+(?:cards|progress)\.mjs/i;
+
 const getMarkerFolder = () => join(getCoachHome(), 'guard', 'sessions');
 
 // Hashed so a session id from the agent can never form a path of its own.
@@ -35,6 +39,9 @@ export const guardSession = (sessionId, now = Date.now()) => {
     removeOldMarkers(now);
 };
 
-export const checkStartsLearningSession = (action, rawCall, scope) =>
-    (action.kind === ACTION_KINDS.shell && checkIsScriptCommand(action.command, scope)) ||
-    SKILL_FILE_PATTERN.test(JSON.stringify(rawCall));
+export const checkStartsLearningSession = (action, rawCall, scope) => {
+    const callText = JSON.stringify(rawCall);
+    if (SKILL_FILE_PATTERN.test(callText)) return true;
+    if (action.kind !== ACTION_KINDS.shell) return false;
+    return checkIsScriptCommand(action.command, scope) || SCRIPT_CALL_PATTERN.test(callText);
+};

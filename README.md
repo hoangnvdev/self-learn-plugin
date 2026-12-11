@@ -328,7 +328,7 @@ The same steps as the installer, for one agent. If you use more than one, they s
 ```bash
 claude plugin marketplace add hoangnvdev/self-learn-plugin
 claude plugin install learning-coach@self-learn
-node "$HOME/.claude/plugins/cache/self-learn/learning-coach/0.8.2/scripts/setup.mjs"
+node "$HOME/.claude/plugins/cache/self-learn/learning-coach/0.8.3/scripts/setup.mjs"
 ```
 
 **Codex CLI**
@@ -336,7 +336,7 @@ node "$HOME/.claude/plugins/cache/self-learn/learning-coach/0.8.2/scripts/setup.
 ```bash
 codex plugin marketplace add hoangnvdev/self-learn-plugin
 codex plugin add learning-coach@self-learn
-node "$HOME/.codex/plugins/cache/self-learn/learning-coach/0.8.2/scripts/setup.mjs" --agent codex
+node "$HOME/.codex/plugins/cache/self-learn/learning-coach/0.8.3/scripts/setup.mjs" --agent codex
 ```
 
 If your `~/.codex/config.toml` already has a `sandbox_workspace_write` section, setup leaves it alone and prints the lines to add.
@@ -371,7 +371,7 @@ Last, delete `~/.learning-coach/`. Do this only after the guard is removed: Copi
 
 ## What is tested
 
-Version 0.8.2. The plugin is in early use, and details may change.
+Version 0.8.3. The plugin is in early use, and details may change.
 
 | Agent | State |
 |---|---|

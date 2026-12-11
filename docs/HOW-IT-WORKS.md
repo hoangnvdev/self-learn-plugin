@@ -16,7 +16,7 @@ It is safe to repeat. To keep the notebook somewhere else, add `--notebook <fold
 ## Commits in the notebook
 
 - After each session the script makes one local commit on `main`, with the key and summary as its message. It stages only the files the skills write, never `profile.md`.
-- The scripts run Git in the notebook with its hooks and `core.fsmonitor` turned off, so a hook you add there does not run when a skill saves.
+- The scripts run Git in the notebook with its hooks and `core.fsmonitor` turned off, so a hook you add there does not run when a skill saves. Git starts from the scripts folder, so a `git.exe` inside your project is never used.
 
 ## How skills hand text to the scripts
 
@@ -35,14 +35,14 @@ The plugin is built so it cannot become a threat, or a bridge to one. Text you p
 
 - links (replaced with `[link removed]`), HTML and HTML comments;
 - terminal control codes, which some terminals obey (for example to write to the clipboard);
-- invisible direction marks, which can make text read differently from what it is.
+- invisible characters, which can hide instructions from you, split a link, or make text read differently from what it is. Emoji made of several joined parts may come out as separate ones.
 
 From the profile and skill map they also drop code blocks and cut the text at 6,000 characters. This layer works in every agent, with no setup.
 
 **The guard blocks every tool call a learning session does not need:**
 
-- Commands: only `node <plugin>/scripts/cards.mjs` or `progress.mjs` with plain words after them, plus `git log -1 --format=%B` and `gh pr view --json title,body` for `english-at-work`.
-- Files: reads and writes only in the input folder (`~/.learning-coach/input/`). The agent cannot open, change or add any file in the notebook, so nothing can be planted in `profile.md`, the notebook's `CLAUDE.md` or `.claude/` for later sessions.
+- Commands: only `node <plugin>/scripts/cards.mjs` or `progress.mjs` with plain words after them on one line, plus `git log -1 --format=%B` and `gh pr view --json title,body` for `english-at-work`.
+- Files: reads and writes only in the input folder (`~/.learning-coach/input/`). File search (glob and grep) is blocked. The agent cannot open, change or add any file in the notebook, so nothing can be planted in `profile.md`, the notebook's `CLAUDE.md` or `.claude/` for later sessions.
 - No web access, MCP tools or sub-agents. Any other tool is blocked.
 
 The coach also gives no links: `daily` names the official docs page to look up instead.

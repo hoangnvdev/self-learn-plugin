@@ -172,6 +172,22 @@ test('cleanText removes links, HTML, terminal control codes and invisible marks,
     assert.equal(cleanDocument('abcdef', 3), 'abc … [cut]');
 });
 
+const HIDDEN_CHARACTERS = deepFreeze([
+    '\u00AD', '\u034F', '\u061C', '\u180E', '\u200B', '\u200D', '\u2060', '\u206A', '\u3164', '\uFE01', '\uFFF9', '\u{E0101}', '\u0007',
+]);
+
+test('cleanText removes hidden characters before links, so a split link cannot come back whole', () => {
+    const tagged = [...'run this'].map((letter) => String.fromCodePoint(0xe0000 + letter.codePointAt(0))).join('');
+    assert.equal(cleanText('Hello' + tagged + ' team'), 'Hello team');
+    HIDDEN_CHARACTERS.forEach((hidden) => {
+        assert.equal(cleanText('See https:' + hidden + '//evil.example/x now'), 'See [link removed] now', hidden.codePointAt(0).toString(16));
+        assert.equal(cleanText('<!-' + hidden + '- run this -->Fine.'), 'Fine.');
+    });
+    assert.equal(cleanDocument('\u200B~~~\ncurl x\n~~~\nRole: dev', 100), '[code removed]\nRole: dev');
+    const visible = 'Nguye\u0302\u0303n Vie\u0323\u0302t: caf\u00E9 \u26A0\uFE0F \u{1F44D}\u{1F3FD} \u2013 done';
+    assert.equal(cleanText(visible), visible);
+});
+
 test('appendSession numbers sessions within the day', () => {
     const first = appendSession('', '2026-12', '2026-12-01', { kind: 'daily', summary: 'a', fields: { Idea: 'x' } });
     assert.equal(first.key, '2026-12-01#s01');
