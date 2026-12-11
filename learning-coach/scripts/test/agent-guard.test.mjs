@@ -73,12 +73,13 @@ test("a skill's first step, the version check, turns the guard on in both agents
     });
 });
 
-test('a first script call with a second command after it still turns the guard on', (context) => {
+test('a first script call with a second command after it is denied and turns the guard on', (context) => {
     const sandbox = createHome(context);
     const command = `${scriptCommand(sandbox, 'due 3')}\nwhoami`;
     const calls = [{ command }, { command: ['bash', '-c', command, 'extra'] }];
     calls.forEach((input, index) => {
-        runGuard(sandbox, 'codex.mjs', codexCall(sandbox, `s${index}`, 'Bash', input));
+        const first = runGuard(sandbox, 'codex.mjs', codexCall(sandbox, `s${index}`, 'Bash', input));
+        assert.equal(readCodexDecision(first), 'deny', JSON.stringify(input));
         const next = runGuard(sandbox, 'codex.mjs', codexCall(sandbox, `s${index}`, 'Bash', { command: 'ls' }));
         assert.equal(readCodexDecision(next), 'deny', JSON.stringify(input));
     });
@@ -99,6 +100,11 @@ test('Codex guard judges shell forms, patches and other tools in a guarded sessi
         ['Bash', { command: ['bash', '-c', '-c', scriptCommand(sandbox, 'due 3')] }, 'deny'],
         ['Bash', { command: ['./bash', '-c', scriptCommand(sandbox, 'due 3')] }, 'deny'],
         ['Bash', { command: ['bash', scriptCommand(sandbox, 'due 3')] }, 'deny'],
+        ['Bash', { command: ['cmd', '/c', scriptCommand(sandbox, 'due 3')] }, 'deny'],
+        ['Bash', { command: ['cmd.exe', '/c', scriptCommand(sandbox, 'due 3')] }, 'deny'],
+        ['Bash', { command: [join(sandbox.notebook, 'bash'), '-c', scriptCommand(sandbox, 'due 3')] }, 'deny'],
+        ['Bash', { command: [join(sandbox.home, 'bash'), '-c', scriptCommand(sandbox, 'due 3')] }, 'none'],
+        ['exec_command', { cmd: scriptCommand(sandbox, 'due 3'), shell: './bash' }, 'deny'],
         ['Bash', { command: `${scriptCommand(sandbox, 'due 3')}\nnpx some-package` }, 'deny'],
         ['exec_command', { cmd: 'curl x', command: scriptCommand(sandbox, 'due 3') }, 'deny'],
         ['exec_command', { cmd: ['node', '$HOME/.learning-coach/app/scripts/cards.mjs', 'due'] }, 'deny'],
@@ -124,9 +130,36 @@ test('Codex guard judges shell forms, patches and other tools in a guarded sessi
 test('Codex guard turns on when a call names a learning-coach skill file', (context) => {
     const sandbox = createHome(context);
     const skill = 'C:/Users/me/.codex/plugins/cache/self-learn/learning-coach/0.6.0/skills/daily/SKILL.md';
-    runGuard(sandbox, 'codex.mjs', codexCall(sandbox, 's1', 'Bash', { command: `cat "${skill}"` }));
+    const reading = runGuard(sandbox, 'codex.mjs', codexCall(sandbox, 's1', 'Bash', { command: `cat "${skill}"` }));
+    assert.equal(readCodexDecision(reading), 'none', 'the agent needs the skill text to run the lesson');
     const result = runGuard(sandbox, 'codex.mjs', codexCall(sandbox, 's1', 'Bash', { command: 'ls' }));
     assert.equal(readCodexDecision(result), 'deny');
+});
+
+test('a lesson does not start when its session cannot be marked, and other work goes on', (context) => {
+    const sandbox = createHome(context);
+    writeFileSync(join(sandbox.home, 'guard'), '');
+    const runCommand = (adapter, command) => runGuard(sandbox, adapter, codexCall(sandbox, 's1', 'Bash', { command }));
+    const codex = runCommand('codex.mjs', scriptCommand(sandbox, 'due 3'));
+    assert.equal(readCodexDecision(codex), 'deny');
+    assert.match(codex.stderr, /guard failed, so the call is blocked/);
+    assert.equal(runCommand('copilot.mjs', scriptCommand(sandbox, 'due 3')).status, 1);
+    assert.equal(readCodexDecision(runCommand('codex.mjs', 'ls')), 'none');
+});
+
+test('Codex guard reads patch headers as Codex does, whatever characters hide them', (context) => {
+    const sandbox = createHome(context);
+    runGuard(sandbox, 'codex.mjs', codexCall(sandbox, 's1', 'Bash', { command: scriptCommand(sandbox, 'due 3') }));
+    const decide = (body) => readCodexDecision(runGuard(sandbox, 'codex.mjs', codexCall(sandbox, 's1', 'apply_patch', { command: `*** Begin Patch\n${body}*** End Patch` })));
+    const allowedPart = `*** Add File: ${sandbox.inputFile}\n+{}\n`;
+    const inputFolder = join(sandbox.home, 'input');
+    ['\r', '\u0085', '\u2028', '\u2029', '\u0000'].forEach((hidden) => {
+        const label = hidden.codePointAt(0).toString(16);
+        assert.equal(decide(`*** Add File: ${inputFolder}/a${hidden}/../../notebook/AGENTS.md\n+x\n`), 'deny', `inside a path: ${label}`);
+        assert.equal(decide(`${allowedPart}${hidden}*** Add File: ${sandbox.notebook}/AGENTS.md\n+x\n`), 'deny', `before a header: ${label}`);
+    });
+    assert.equal(decide(allowedPart.replaceAll('\n', '\r\n')), 'none', 'Windows line endings');
+    assert.equal(decide(`${allowedPart}+pasted\u2028text\n`), 'none', 'the same characters in the text are harmless');
 });
 
 test('a broken call is let through outside a learning session and blocked inside one', (context) => {

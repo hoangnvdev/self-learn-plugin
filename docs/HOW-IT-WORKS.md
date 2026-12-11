@@ -42,7 +42,7 @@ From the profile and skill map they also drop code blocks and cut the text at 6,
 **The guard blocks every tool call a learning session does not need:**
 
 - Commands: only `node <plugin>/scripts/cards.mjs` or `progress.mjs` with plain words after them on one line, plus `git log -1 --format=%B` and `gh pr view --json title,body` for `english-at-work`.
-- Files: reads and writes only in the input folder (`~/.learning-coach/input/`). File search (glob and grep) is blocked. The agent cannot open, change or add any file in the notebook, so nothing can be planted in `profile.md`, the notebook's `CLAUDE.md` or `.claude/` for later sessions.
+- Files: reads and writes only in the input folder (`~/.learning-coach/input/`). File search (glob and grep) is blocked. On Windows a path on another drive or network share is refused without being looked up, so a blocked call contacts no other computer. The agent cannot open, change or add any file in the notebook, so nothing can be planted in `profile.md`, the notebook's `CLAUDE.md` or `.claude/` for later sessions.
 - No web access, MCP tools or sub-agents. Any other tool is blocked.
 
 The coach also gives no links: `daily` names the official docs page to look up instead.
@@ -54,7 +54,9 @@ The rules live in `scripts/guard/core.mjs` and do not depend on any agent. A sma
 
 Gaps on these agents, compared with Claude Code:
 
-- The guard turns on with the first script call (or a read of the skill file), not when the skill starts. Each skill therefore begins with a script call (the version check), but an agent that skips this step runs unguarded until its next script call.
+- The guard turns on with the first script call (or a read of the skill file), not when the skill starts. Each skill therefore begins with a script call (the version check), but an agent that skips this step runs unguarded until its next script call. The first script call is checked like any other; a first call that opens the skill file is not, because the agent needs that text.
+- If the guard cannot mark the session as a lesson, it blocks the script call, so the lesson does not start unguarded.
+- **Codex** commands run through `cmd` are blocked, because `cmd` starts a `node.cmd` from the project folder before the real Node.
 - **Codex** runs a hook only after you trust it with `/hooks`, and again after every change to it. Codex's docs call hooks "a guardrail, not a complete enforcement boundary". If the guard crashes, Codex lets the call through.
 - **Copilot** blocks a call when the guard crashes inside a guarded session, but lets it through when the guard times out (30 seconds). Outside a learning session a crash lets the call through, so a broken guard never stops your normal work.
 - A tool name the guard does not know is blocked during a learning session. VS Code's own tool names are not mapped yet.

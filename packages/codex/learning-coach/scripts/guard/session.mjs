@@ -29,7 +29,7 @@ const removeOldMarkers = (now) => {
     const folder = getMarkerFolder();
     readdirSync(folder)
         .map((name) => join(folder, name))
-        .filter((path) => now - statSync(path).mtimeMs > MARKER_MAX_AGE_MS)
+        .filter((path) => now - (statSync(path, { throwIfNoEntry: false })?.mtimeMs ?? now) > MARKER_MAX_AGE_MS)
         .forEach((path) => rmSync(path, { force: true }));
 };
 
@@ -39,9 +39,7 @@ export const guardSession = (sessionId, now = Date.now()) => {
     removeOldMarkers(now);
 };
 
-export const checkStartsLearningSession = (action, rawCall, scope) => {
-    const callText = JSON.stringify(rawCall);
-    if (SKILL_FILE_PATTERN.test(callText)) return true;
-    if (action.kind !== ACTION_KINDS.shell) return false;
-    return checkIsScriptCommand(action.command, scope) || SCRIPT_CALL_PATTERN.test(callText);
-};
+export const checkCallsScript = (action, rawCall, scope) =>
+    action.kind === ACTION_KINDS.shell && (checkIsScriptCommand(action.command, scope) || SCRIPT_CALL_PATTERN.test(JSON.stringify(rawCall)));
+
+export const checkNamesSkillFile = (rawCall) => SKILL_FILE_PATTERN.test(JSON.stringify(rawCall));

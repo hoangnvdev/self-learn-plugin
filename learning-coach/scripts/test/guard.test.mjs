@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
@@ -11,6 +11,10 @@ const PLUGIN_ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const ADAPTER = fileURLToPath(new URL('../guard/claude.mjs', import.meta.url));
 const CARDS_SCRIPT = join(PLUGIN_ROOT, 'scripts', 'cards.mjs');
 const PROGRESS_SCRIPT = join(PLUGIN_ROOT, 'scripts', 'progress.mjs');
+
+// Reserved for documentation, so nothing answers there: looking it up takes Windows about 20 seconds.
+const NETWORK_FOLDER = '//192.0.2.1/share';
+const LOOKUP_FREE_MS = 5000;
 
 const createFolders = (context) => {
     const base = mkdtempSync(join(tmpdir(), 'guard-'));
@@ -89,6 +93,28 @@ test('guard keeps file reads and writes inside the input folder, and out of the 
     ];
     blocked.forEach(([kind, path]) => assert.equal(judge(kind, path), false, `${kind} ${path}`));
     assert.equal(judgeAction({ kind: ACTION_KINDS.write, paths: [] }, scope).allowed, false);
+});
+
+test('guard denies a network path without contacting its host', { skip: process.platform !== 'win32' && 'only Windows reads // as a network path' }, (context) => {
+    const scope = createScope(createFolders(context));
+    const startedAt = Date.now();
+    [`${NETWORK_FOLDER}/x`, `//?/UNC/192.0.2.1/share/x`].forEach((path) => {
+        assert.equal(judgeAction({ kind: ACTION_KINDS.read, paths: [path] }, scope).allowed, false, path);
+        assert.equal(judgeShell(`node "${path}/cards.mjs" due 3`, scope), false, path);
+    });
+    assert.ok(Date.now() - startedAt < LOOKUP_FREE_MS, 'the guard looked the path up');
+});
+
+test('guard never allows a path through a link, whether or not its target exists', (context) => {
+    const folders = createFolders(context);
+    const scope = createScope(folders);
+    Object.entries({ working: folders.outside, broken: join(folders.outside, 'missing') }).forEach(([name, target]) => {
+        symlinkSync(target, join(folders.inputFolder, name), 'junction');
+        const write = { tool_name: 'Write', cwd: folders.outside, tool_input: { file_path: join(folders.inputFolder, name, 'x.txt') } };
+        const result = runAdapter(folders, write);
+        assert.ok(result.status === 2 || readDecision(result) === 'deny', name);
+    });
+    assert.equal(judgeAction({ kind: ACTION_KINDS.write, paths: [join(folders.inputFolder, 'new', 'x.txt')] }, scope).allowed, true);
 });
 
 test('guard denies network, MCP, sub-agents and unknown tools', (context) => {

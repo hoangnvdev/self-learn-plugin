@@ -16,20 +16,33 @@ const RULES = deepFreeze([
     [/!?\[([^\]]*)\]\([^)]*\)/g, `$1 ${LINK_PLACEHOLDER}`],
     [/<[a-z][a-z0-9+.-]*:[^>\s]*>/gi, LINK_PLACEHOLDER],
     [/<\/?[a-z][^>]*>/gi, ''],
-    [new RegExp(`\\b[a-z][a-z0-9+.-]*://${URL_STOP}+`, 'gi'), LINK_PLACEHOLDER],
-    [new RegExp(`\\b(?:javascript|vbscript|data|file|mailto):${URL_STOP}+`, 'gi'), LINK_PLACEHOLDER],
-    [new RegExp(`\\bwww\\.${URL_STOP}+`, 'gi'), LINK_PLACEHOLDER],
+    [new RegExp(`(?<![a-z0-9+.-])[a-z0-9+.-]+://${URL_STOP}+`, 'gi'), LINK_PLACEHOLDER],
+    [new RegExp(`(?<![a-z])(?:javascript|vbscript|data|file|mailto):${URL_STOP}+`, 'gi'), LINK_PLACEHOLDER],
+    [new RegExp(`(?<![a-z])www\\.${URL_STOP}+`, 'gi'), LINK_PLACEHOLDER],
 ]);
 const FENCED_CODE = /^(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^\1[^\n]*$|(?![\s\S]))/gm;
 const CODE_PLACEHOLDER = '[code removed]';
 const CUT_MARK = ' … [cut]';
+const MAX_PASSES = 10;
+const MARKUP_CHARACTERS = /[<>[\]()]/g;
 
 const applyRules = (text, rules) => rules.reduce((result, [pattern, replacement]) => result.replace(pattern, replacement), text);
 
 // Notebook text reaches the model as study material, and anyone who could edit the notebook could plant
 // instructions in it. Links, HTML, terminal control codes and invisible characters are removed instead of
 // flagged: none of them is needed to practise English, and a removed link cannot be opened by mistake.
-export const cleanText = (text) => applyRules(text, RULES);
+//
+// The rules repeat until nothing changes, because taking out one tag can put the rest together as another. Text that
+// still changes after that many passes is nested on purpose, so it loses every character that tags and links need.
+export const cleanText = (text) => {
+    let current = text;
+    for (let pass = 0; pass < MAX_PASSES; pass += 1) {
+        const cleaned = applyRules(current, RULES);
+        if (cleaned === current) return cleaned;
+        current = cleaned;
+    }
+    return applyRules(current.replace(MARKUP_CHARACTERS, ''), RULES);
+};
 
 export const cleanValue = (value) => {
     if (typeof value === 'string') return cleanText(value);

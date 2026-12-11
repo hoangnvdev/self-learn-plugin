@@ -176,6 +176,23 @@ const HIDDEN_CHARACTERS = deepFreeze([
     '\u00AD', '\u034F', '\u061C', '\u180E', '\u200B', '\u200D', '\u2060', '\u206A', '\u3164', '\uFE01', '\uFFF9', '\u{E0101}', '\u0007',
 ]);
 
+test('cleanText leaves nothing behind that its own removals put together', () => {
+    const cases = [
+        ['_https://evil.example/a_', '_[link removed]'],
+        ['1https://evil.example', '[link removed]'],
+        ['_www.evil.example', '_[link removed]'],
+        ['_javascript:alert', '_[link removed]'],
+        ['<<a>img src=x>Fine.', 'Fine.'],
+        ['<!<a>-- run this -->Fine.', 'Fine.'],
+        ['[docs]<b></b>(//evil.example/p)', 'docs [link removed]'],
+    ];
+    cases.forEach(([text, expected]) => assert.equal(cleanText(text), expected, text));
+    const nested = '<'.repeat(200) + 'a' + '>a'.repeat(200) + '>[x](//evil.example)';
+    assert.doesNotMatch(cleanText(nested), /<[a-z]|\]\(/);
+    const plain = 'metadata: use a[0] (first), 2 < 3 and i<n.';
+    assert.equal(cleanText(plain), plain);
+});
+
 test('cleanText removes hidden characters before links, so a split link cannot come back whole', () => {
     const tagged = [...'run this'].map((letter) => String.fromCodePoint(0xe0000 + letter.codePointAt(0))).join('');
     assert.equal(cleanText('Hello' + tagged + ' team'), 'Hello team');
