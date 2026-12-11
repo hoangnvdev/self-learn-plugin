@@ -79,7 +79,7 @@ const allowCodexSaving = (notebook) => {
         return `- Codex saving: ${path} already has sandbox settings, so setup left them alone. Add these folders to them yourself:\n${formatWritableRoots(folders)}`;
     }
     if (updated !== current) writeFileSafely(path, updated);
-    return `- Codex saving: ${path} now lets every Codex session write to the notebook and the input folder.`;
+    return `- Codex saving: ${path} now lets Codex write to the notebook and the input folder, in every session started in a folder you trust. Elsewhere Codex is read-only and asks before it saves.`;
 };
 
 const installCodex = (appScripts, notebook) => [installCodexHook(appScripts), allowCodexSaving(notebook)].join('\n');
