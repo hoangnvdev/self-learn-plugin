@@ -200,6 +200,32 @@ test('setup lets Codex write to the notebook, its .git and the input folder, onc
     assert.equal(last.includes('/notebook"'), false);
 });
 
+test('setup keeps the settings Codex adds between the markers', (context) => {
+    const sandbox = createSandbox(context);
+    const configPath = writeCodexConfig(sandbox, CODEX_CONFIG);
+    runSetup(sandbox, '--notebook', sandbox.notebook, '--agent', 'codex');
+    const added = 'network_access = true\n\n[marketplaces.self-learn]\nsource = "x"\n\n[projects."c:/code/a]b"]\ntrust_level = "trusted"';
+    const first = readFileSync(configPath, 'utf8');
+    writeFileSync(configPath, first.replace('# learning-coach: end', () => `${added}\n# learning-coach: end`));
+    const moved = join(sandbox.root, 'moved [1]');
+    runSetup(sandbox, '--notebook', moved, '--agent', 'codex');
+    const second = readFileSync(configPath, 'utf8');
+    assert.ok(second.includes(`# learning-coach: end\n\n${added}\n`), second);
+    assert.ok(second.includes('/moved [1]/.git"'));
+    assert.equal(second.includes('/notebook"'), false);
+    runSetup(sandbox, '--agent', 'codex');
+    assert.equal(readFileSync(configPath, 'utf8'), second);
+});
+
+test('setup leaves a marked block it no longer recognises alone', (context) => {
+    const sandbox = createSandbox(context);
+    const text = '# learning-coach: start (written by setup.mjs)\n[sandbox_workspace_write]\nnetwork_access = true\n# learning-coach: end\n';
+    const configPath = writeCodexConfig(sandbox, text);
+    const result = runSetup(sandbox, '--notebook', sandbox.notebook, '--agent', 'codex');
+    assert.equal(readFileSync(configPath, 'utf8'), text);
+    assert.match(result.stdout, /Add these folders to them yourself/);
+});
+
 test("setup leaves the learner's own Codex sandbox settings alone and prints the folders to add", (context) => {
     const sandbox = createSandbox(context);
     ['[sandbox_workspace_write]\nnetwork_access = true\n', 'sandbox_workspace_write.network_access = true\n'].forEach((text) => {

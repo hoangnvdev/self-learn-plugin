@@ -6,7 +6,7 @@
 - It teaches one small software idea at a time.
 - It saves your progress to your own local Git repo, the "notebook", which reads like a document: every correction and session has a key and a one-line summary.
 
-Version 0.8.1. It is in early use: its author has used it since 2026-11-25. The skills work, but details may change.
+Version 0.8.2. It is in early use: its author has used it since 2026-11-25. The skills work, but details may change.
 
 ### What is tested
 
@@ -50,7 +50,7 @@ Choose your agent. If you use more than one, repeat this step for each; they sha
 ```bash
 claude plugin marketplace add hoangnvdev/self-learn-plugin
 claude plugin install learning-coach@self-learn
-node "$HOME/.claude/plugins/cache/self-learn/learning-coach/0.8.1/scripts/setup.mjs"
+node "$HOME/.claude/plugins/cache/self-learn/learning-coach/0.8.2/scripts/setup.mjs"
 ```
 
 **Codex CLI**
@@ -58,7 +58,7 @@ node "$HOME/.claude/plugins/cache/self-learn/learning-coach/0.8.1/scripts/setup.
 ```bash
 codex plugin marketplace add hoangnvdev/self-learn-plugin
 codex plugin add learning-coach@self-learn
-node "$HOME/.codex/plugins/cache/self-learn/learning-coach/0.8.1/scripts/setup.mjs" --agent codex
+node "$HOME/.codex/plugins/cache/self-learn/learning-coach/0.8.2/scripts/setup.mjs" --agent codex
 ```
 
 Then start Codex, run `/hooks` once and trust "Learning session guard". Until you do, Codex does not run the [guard](#learning-session-guard).
@@ -119,7 +119,7 @@ Start a new session to load it. In Codex, run `/hooks` again if it asks you to t
 | Agent | Commands | Then |
 |---|---|---|
 | Claude Code | `claude plugin uninstall learning-coach@self-learn`, `claude plugin marketplace remove self-learn` | |
-| Codex CLI | `codex plugin remove learning-coach@self-learn`, `codex plugin marketplace remove self-learn` | Delete the "Learning session guard" entry from `~/.codex/hooks.json` and the marked `learning-coach` block from `~/.codex/config.toml` |
+| Codex CLI | `codex plugin remove learning-coach@self-learn`, `codex plugin marketplace remove self-learn` | Delete the "Learning session guard" entry from `~/.codex/hooks.json` and, in `~/.codex/config.toml`, the two `learning-coach` marker lines and the `sandbox_workspace_write` section. Keep any other section between the markers: Codex puts its own settings there |
 | Copilot CLI | `copilot plugin uninstall learning-coach@self-learn`, `copilot plugin marketplace remove self-learn` | Delete `~/.copilot/hooks/learning-coach.json` |
 
 Last, delete `~/.learning-coach/`. Do this only after the guard is removed: Copilot blocks tool calls when a hook fails, and the guard cannot run without that folder. Your notebook stays where it is.
