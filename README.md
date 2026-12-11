@@ -31,6 +31,18 @@ Install the plugin, run its setup script once, then fill in your profile. You do
 
 ### 1. Install the plugin and run setup
 
+One command finds your agents, asks which ones to set up, then installs the plugin and runs its setup:
+
+```bash
+npx github:hoangnvdev/self-learn-plugin
+```
+
+It needs npm, which comes with Node.js. To choose the notebook folder, add `--notebook <folder>`. To skip the question, add `--agent claude`, `--agent codex` or `--agent copilot`, or `--yes` for every agent it finds.
+
+Then go to [step 2](#2-fill-in-your-profile). If you use Codex, read the Codex notes below first: you have to trust the guard once.
+
+#### Or install by hand
+
 Choose your agent. If you use more than one, repeat this step for each; they share one notebook.
 
 **Claude Code**
@@ -90,7 +102,9 @@ It is safe to repeat. To keep the notebook somewhere else, add `--notebook <fold
 
 ### Update
 
-Update the plugin, then run the setup command from step 1 again, with the new version number in its path:
+Run the `npx` command from step 1 again. It updates the plugin and keeps your notebook.
+
+By hand: update the plugin, then run the setup command from step 1 again, with the new version number in its path:
 
 | Agent | Update commands |
 |---|---|
@@ -269,11 +283,13 @@ The skills are written once, in `src/skills/<name>/SKILL.md`. `node tools/build.
 
 The Codex and Copilot packages also get a copy of `learning-coach/scripts/`, without the tests, so that setup can run from the installed plugin. Run the build after every script change too.
 
+The `npx` installer is in `installer/`. It runs each agent's own plugin commands, so the plugin still comes from this repo, and a plugin release does not need an installer release. Its version is in the root `package.json`, separate from the plugin's.
+
 Check the generated skills, run the tests and check the plugin, in a shell:
 
 ```bash
-node tools/build.mjs --check
-node --test learning-coach/scripts/test/*.test.mjs tools/test/*.test.mjs
+npm run check
+npm test
 claude plugin validate ./learning-coach --strict
 ```
 

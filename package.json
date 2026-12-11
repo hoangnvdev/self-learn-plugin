@@ -1,0 +1,27 @@
+{
+  "name": "learning-coach",
+  "version": "0.1.0",
+  "description": "Installs the learning-coach plugin in Claude Code, Codex CLI and GitHub Copilot CLI: short English and software lessons built around your real work.",
+  "keywords": ["claude-code", "codex", "copilot", "plugin", "english", "learning", "spaced-repetition"],
+  "license": "MIT",
+  "author": "hoangnvdev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hoangnvdev/self-learn-plugin.git"
+  },
+  "bin": {
+    "learning-coach": "installer/cli.mjs"
+  },
+  "files": [
+    "installer/*.mjs",
+    "learning-coach/scripts/lib/deepFreeze.mjs"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "check": "node tools/build.mjs --check",
+    "test": "node --test learning-coach/scripts/test/*.test.mjs tools/test/*.test.mjs installer/test/*.test.mjs"
+  }
+}
