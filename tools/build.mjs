@@ -117,7 +117,11 @@ const buildCopilotPackageFiles = (plugin, marketplace) => [
     },
 ];
 
+const buildSessionAdvice = (wayOut) =>
+    `If this conversation already held other work before this skill started, begin your first message with this one line, then go on with the lesson: "💡 Lessons work best in a separate session. From now on this one allows only the lesson, ${wayOut}" Show it once, and not when the conversation started with a lesson.`;
+
 const OTHER_AGENT_PLACEHOLDERS = deepFreeze({
+    SESSION_ADVICE: buildSessionAdvice('so continue your other work in a new session.'),
     SCRIPTS: APP_SCRIPTS,
     SHELL_TOOL: 'your shell tool',
     ARGUMENTS: 'the text the learner typed after the skill name',
@@ -126,7 +130,10 @@ const OTHER_AGENT_PLACEHOLDERS = deepFreeze({
 export const AGENTS = deepFreeze({
     claude: {
         skillsDir: join('learning-coach', 'skills'),
-        placeholders: { SCRIPTS: CLAUDE_SCRIPTS, SHELL_TOOL: 'the Bash tool', ARGUMENTS: '$ARGUMENTS' },
+        placeholders: {
+            SCRIPTS: CLAUDE_SCRIPTS, SHELL_TOOL: 'the Bash tool', ARGUMENTS: '$ARGUMENTS',
+            SESSION_ADVICE: buildSessionAdvice('until you type `/clear`, which also removes your earlier work from the conversation.'),
+        },
         formatSkillCommand: (skillName) => `/learning-coach:${skillName}`,
         buildFrontmatter: buildClaudeFrontmatter,
         buildFirstSection: () => [],

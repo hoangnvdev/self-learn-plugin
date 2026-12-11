@@ -1,22 +1,14 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { deepFreeze } from '../lib/deepFreeze.mjs';
 import { VERSION } from '../lib/version.mjs';
 
 const SCRIPTS = resolve(fileURLToPath(import.meta.url), '..', '..');
 const SETUP = join(SCRIPTS, 'setup.mjs');
-
-const GIT_IDENTITY = deepFreeze({
-    GIT_AUTHOR_NAME: 'Test',
-    GIT_AUTHOR_EMAIL: 'test@example.com',
-    GIT_COMMITTER_NAME: 'Test',
-    GIT_COMMITTER_EMAIL: 'test@example.com',
-});
 
 const createSandbox = (context) => {
     const root = mkdtempSync(join(tmpdir(), 'setup-'));
@@ -27,7 +19,6 @@ const createSandbox = (context) => {
 const buildEnv = (sandbox) => {
     const env = {
         ...process.env,
-        ...GIT_IDENTITY,
         LEARNING_COACH_HOME: sandbox.home,
         CODEX_HOME: join(sandbox.root, 'codex'),
         COPILOT_HOME: join(sandbox.root, 'copilot'),
@@ -42,8 +33,6 @@ const runNode = (sandbox, script, ...args) =>
 
 const runSetup = (sandbox, ...args) => runNode(sandbox, SETUP, ...args);
 
-const countCommits = (notebook) => Number(execFileSync('git', ['-C', notebook, 'rev-list', '--count', 'HEAD'], { encoding: 'utf8' }));
-
 test('setup creates a notebook, copies the scripts and saves the notebook path', (context) => {
     const sandbox = createSandbox(context);
     const result = runSetup(sandbox, '--notebook', sandbox.notebook);
@@ -52,8 +41,7 @@ test('setup creates a notebook, copies the scripts and saves the notebook path',
     assert.match(result.stdout, /\(new\)/);
     assert.match(readFileSync(join(sandbox.notebook, 'profile.md'), 'utf8'), /TODO/);
     assert.deepEqual(JSON.parse(readFileSync(join(sandbox.notebook, 'vocab', 'cards.json'), 'utf8')), { cards: [] });
-    assert.equal(execFileSync('git', ['-C', sandbox.notebook, 'branch', '--show-current'], { encoding: 'utf8' }).trim(), 'main');
-    assert.equal(countCommits(sandbox.notebook), 1);
+    assert.equal(existsSync(join(sandbox.notebook, '.git')), false);
     assert.equal(JSON.parse(readFileSync(join(sandbox.home, 'config.json'), 'utf8')).notebook, sandbox.notebook);
     assert.equal(JSON.parse(readFileSync(join(sandbox.home, 'app', 'version.json'), 'utf8')).version, VERSION);
     assert.ok(existsSync(join(sandbox.home, 'app', 'scripts', 'cards.mjs')));
@@ -75,12 +63,14 @@ test('the copied scripts find the notebook through the config and use the input 
 test('setup leaves an existing notebook as it was and refreshes the app copy', (context) => {
     const sandbox = createSandbox(context);
     runSetup(sandbox, '--notebook', sandbox.notebook);
+    const profile = join(sandbox.notebook, 'profile.md');
+    writeFileSync(profile, 'Role: tester');
     const leftover = join(sandbox.home, 'app', 'scripts', 'old.mjs');
     writeFileSync(leftover, '');
     const again = runSetup(sandbox);
     assert.equal(again.status, 0, again.stderr);
     assert.match(again.stdout, /already there, left as it was/);
-    assert.equal(countCommits(sandbox.notebook), 1);
+    assert.equal(readFileSync(profile, 'utf8'), 'Role: tester');
     assert.equal(existsSync(leftover), false);
 });
 
@@ -89,7 +79,7 @@ test('setup turns an empty folder into a notebook', (context) => {
     mkdirSync(sandbox.notebook);
     const result = runSetup(sandbox, '--notebook', sandbox.notebook);
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(countCommits(sandbox.notebook), 1);
+    assert.ok(existsSync(join(sandbox.notebook, 'profile.md')));
 });
 
 test('setup refuses a folder with other files and saves nothing', (context) => {
@@ -182,13 +172,25 @@ const writeCodexConfig = (sandbox, text) => {
     return path;
 };
 
-test('setup lets Codex write to the notebook, its .git and the input folder, once, and keeps other settings', (context) => {
+test("setup takes back Codex's access to the notebook's .git, which older versions gave", (context) => {
+    const sandbox = createSandbox(context);
+    const toLine = (path) => `  "${path.replaceAll('\\', '/')}",`;
+    const folders = [sandbox.notebook, join(sandbox.notebook, '.git'), join(sandbox.home, 'input')].map(toLine);
+    const oldBlock = ['# learning-coach: start (written by setup.mjs)', '[sandbox_workspace_write]', 'writable_roots = [', ...folders, ']', '# learning-coach: end', ''];
+    const configPath = writeCodexConfig(sandbox, CODEX_CONFIG + oldBlock.join('\n'));
+    runSetup(sandbox, '--notebook', sandbox.notebook, '--agent', 'codex');
+    const updated = readFileSync(configPath, 'utf8');
+    assert.equal(updated.includes('.git"'), false);
+    assert.ok(updated.includes(folders[0]) && updated.includes(folders[2]), updated);
+});
+
+test('setup lets Codex write to the notebook and the input folder, once, and keeps other settings', (context) => {
     const sandbox = createSandbox(context);
     const configPath = writeCodexConfig(sandbox, CODEX_CONFIG);
     runSetup(sandbox, '--notebook', sandbox.notebook, '--agent', 'codex');
     const first = readFileSync(configPath, 'utf8');
     assert.ok(first.startsWith(CODEX_CONFIG.trimEnd()));
-    const folders = [sandbox.notebook, join(sandbox.notebook, '.git'), join(sandbox.home, 'input')];
+    const folders = [sandbox.notebook, join(sandbox.home, 'input')];
     folders.forEach((folder) => assert.ok(first.includes(`  "${folder.replaceAll('\\', '/')}",`), folder));
     runSetup(sandbox, '--agent', 'codex');
     assert.equal(readFileSync(configPath, 'utf8'), first);
@@ -196,7 +198,7 @@ test('setup lets Codex write to the notebook, its .git and the input folder, onc
     runSetup(sandbox, '--notebook', moved, '--agent', 'codex');
     const last = readFileSync(configPath, 'utf8');
     assert.equal(last.match(/\[sandbox_workspace_write\]/g).length, 1);
-    assert.ok(last.includes('/moved/.git"'));
+    assert.ok(last.includes('/moved"'));
     assert.equal(last.includes('/notebook"'), false);
 });
 
@@ -211,7 +213,7 @@ test('setup keeps the settings Codex adds between the markers', (context) => {
     runSetup(sandbox, '--notebook', moved, '--agent', 'codex');
     const second = readFileSync(configPath, 'utf8');
     assert.ok(second.includes(`# learning-coach: end\n\n${added}\n`), second);
-    assert.ok(second.includes('/moved [1]/.git"'));
+    assert.ok(second.includes('/moved [1]"'));
     assert.equal(second.includes('/notebook"'), false);
     runSetup(sandbox, '--agent', 'codex');
     assert.equal(readFileSync(configPath, 'utf8'), second);

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 36" width="176" height="36" role="img" aria-labelledby="title">
+  <title id="title">How a session works</title>
+  <path d="M1 36V11A10 10 0 0 1 11 1H165A10 10 0 0 1 175 11V36z" fill="#0d1117" stroke="#30363d"/>
+  <path d="M0 34.5H176" stroke="#67e8f9" stroke-width="3"/>
+  <text x="88" y="23" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#67e8f9">How a session works</text>
+</svg>

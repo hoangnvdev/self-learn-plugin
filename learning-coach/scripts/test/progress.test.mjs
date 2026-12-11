@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -251,7 +251,6 @@ test('findRewriteEntry keeps other corrections from a drilled day', () => {
 const createNotebook = (context) => {
     const path = mkdtempSync(join(tmpdir(), 'notebook-'));
     context.after(() => rmSync(path, { recursive: true, force: true }));
-    execFileSync('git', ['init', '-q', '-b', 'main', path]);
     mkdirSync(join(path, 'vocab'));
     mkdirSync(join(path, 'corrections'));
     writeFileSync(join(path, 'vocab', 'cards.json'), JSON.stringify({ cards: CARDS }));
@@ -259,13 +258,6 @@ const createNotebook = (context) => {
     writeFileSync(join(path, 'profile.md'), '# Profile\n');
     return path;
 };
-
-const GIT_IDENTITY = deepFreeze({
-    GIT_AUTHOR_NAME: 'Test',
-    GIT_AUTHOR_EMAIL: 'test@example.com',
-    GIT_COMMITTER_NAME: 'Test',
-    GIT_COMMITTER_EMAIL: 'test@example.com',
-});
 
 const getInputFile = (notebook) => join(notebook, '.input.json');
 
@@ -275,7 +267,7 @@ const writeInput = (notebook, input) =>
 const runScript = (notebook, ...args) => {
     const result = spawnSync(process.execPath, [SCRIPT, ...args], {
         encoding: 'utf8',
-        env: { ...process.env, ...GIT_IDENTITY, LEARNING_NOTEBOOK: notebook, LEARNING_COACH_INPUT: getInputFile(notebook) },
+        env: { ...process.env, LEARNING_NOTEBOOK: notebook, LEARNING_COACH_INPUT: getInputFile(notebook) },
     });
     return { ...result, json: result.status === 0 ? JSON.parse(result.stdout) : null };
 };
@@ -323,17 +315,6 @@ test('check-app compares a skill version with the scripts, with no notebook need
     [[], ['latest'], [VERSION, 'extra']].forEach((args) => assert.match(checkApp(...args).stderr, /Usage/));
 });
 
-test('script says when Git cannot start, instead of blaming the notebook', (context) => {
-    const notebook = createNotebook(context);
-    const envWithoutPath = Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toUpperCase() !== 'PATH'));
-    const result = spawnSync(process.execPath, [SCRIPT, 'where'], {
-        encoding: 'utf8',
-        env: { ...envWithoutPath, PATH: notebook, LEARNING_NOTEBOOK: notebook },
-    });
-    assert.equal(result.status, 1);
-    assert.match(result.stderr, /Git could not start/);
-});
-
 test('versions are compared by number, not as text', () => {
     assert.match(describeAppVersion('0.10.0', '0.9.0').advice, /Run setup\.mjs again/);
     assert.match(describeAppVersion('0.9.9', '1.0.0').advice, /Update the learning-coach plugin/);
@@ -355,23 +336,17 @@ test('script refuses an empty section and reports context and the current period
     assert.equal(runScript(notebook, 'show', 'day').status, 1);
 });
 
-const readGitLog = (notebook) => execFileSync('git', ['-C', notebook, 'log', '--format=%s'], { encoding: 'utf8' }).trim().split('\n');
-
-const readCommittedFiles = (notebook) =>
-    execFileSync('git', ['-C', notebook, 'show', '--name-only', '--format=', 'HEAD'], { encoding: 'utf8' }).trim().split('\n');
-
-test('script logs sessions with keys, commits only notebook files and never the profile', (context) => {
+test('script logs sessions with keys and changes no other file', (context) => {
     const notebook = createNotebook(context);
     const today = getLocalToday();
     const first = logSession(notebook, 'daily', 'Retries; explain drill.', { Idea: 'retries with backoff', Drill: 'explain' });
     assert.equal(first.status, 0, first.stderr);
     assert.deepEqual(first.json.keys, [`${today}#s01`]);
-    assert.ok(first.json.commit);
-    assert.equal(readGitLog(notebook)[0], `${today}#s01 daily: Retries; explain drill.`);
-    assert.ok(!readCommittedFiles(notebook).includes('profile.md'));
+    assert.equal(first.json.file, `sessions/${today.slice(0, 7)}.md`);
+    assert.equal(readFileSync(join(notebook, 'profile.md'), 'utf8'), '# Profile\n');
     const second = logSession(notebook, 'vocab', 'Delay update.', { Scenario: 'explaining a delay' });
     assert.deepEqual(second.json.keys, [`${today}#s02`]);
-    assert.deepEqual(readCommittedFiles(notebook), [`sessions/${today.slice(0, 7)}.md`]);
+    assert.deepEqual(readdirSync(notebook).sort(), ['corrections', 'profile.md', 'sessions', 'vocab']);
     const contextResult = runScript(notebook, 'context').json;
     assert.deepEqual(contextResult.ideas, ['retries with backoff']);
     assert.deepEqual(contextResult.drills, ['explain']);
@@ -420,28 +395,20 @@ test('script takes session and brief text only from a valid input file and alway
     assert.equal(runScript(notebook, 'where').json.inputFile, getInputFile(notebook));
 });
 
-const HOOK_MARKER = 'HOOK_RAN';
-
-const installHook = (notebook, folder, name) => {
-    mkdirSync(join(notebook, folder), { recursive: true });
-    writeFileSync(join(notebook, folder, name), `#!/bin/sh\ntouch "${HOOK_MARKER}-${name}"\n`, { mode: 0o755 });
-};
-
-test("script commits without running the notebook's own git hooks", (context) => {
+test("script never runs Git, so programs named in a notebook's Git config stay off", (context) => {
     const notebook = createNotebook(context);
-    installHook(notebook, '.git/hooks', 'pre-commit');
-    installHook(notebook, 'my-hooks', 'post-commit');
-    execFileSync('git', ['-C', notebook, 'config', 'core.hooksPath', 'my-hooks']);
-    execFileSync('git', ['-C', notebook, 'commit', '-q', '--allow-empty', '-m', 'hook check'], {
-        env: { ...process.env, ...GIT_IDENTITY },
+    const gitConfig = '[core]\n\tfsmonitor = touch PWNED\n[filter "x"]\n\tclean = touch PWNED\n';
+    mkdirSync(join(notebook, '.git'));
+    writeFileSync(join(notebook, '.git', 'config'), gitConfig);
+    const before = readdirSync(join(notebook, '.git'));
+    writeInput(notebook, { for: 'log daily', summary: 'No Git here.' });
+    const logged = spawnSync(process.execPath, [SCRIPT, 'log', 'daily'], {
+        encoding: 'utf8',
+        env: { LEARNING_NOTEBOOK: notebook, LEARNING_COACH_INPUT: getInputFile(notebook), SystemRoot: process.env.SystemRoot ?? '', PATH: '' },
     });
-    assert.ok(existsSync(join(notebook, `${HOOK_MARKER}-post-commit`)), 'the hook runs under plain git');
-    rmSync(join(notebook, `${HOOK_MARKER}-post-commit`));
-    const logged = logSession(notebook, 'daily', 'Hooks stay off.');
     assert.equal(logged.status, 0, logged.stderr);
-    assert.ok(logged.json.commit);
-    assert.equal(existsSync(join(notebook, `${HOOK_MARKER}-post-commit`)), false);
-    assert.equal(existsSync(join(notebook, `${HOOK_MARKER}-pre-commit`)), false);
+    assert.deepEqual(readdirSync(join(notebook, '.git')), before);
+    assert.equal(existsSync(join(notebook, 'PWNED')), false);
 });
 
 const logCorrection = (notebook, correction) => {
@@ -449,7 +416,7 @@ const logCorrection = (notebook, correction) => {
     return runScript(notebook, 'log', 'correction');
 };
 
-test('script writes a correction from the input file, commits it, and refuses an incomplete one', (context) => {
+test('script writes a correction from the input file, and refuses an incomplete one', (context) => {
     const notebook = createNotebook(context);
     const today = getLocalToday();
     const file = `corrections/${today.slice(0, 7)}.md`;
@@ -466,7 +433,6 @@ test('script writes a correction from the input file, commits it, and refuses an
     const saved = readFileSync(join(notebook, file), 'utf8');
     assert.match(saved, new RegExp(`^## ${today}#c01 · Slack message$`, 'm'));
     assert.match(saved, /^> Read \[link removed\] first$/m);
-    assert.ok(readCommittedFiles(notebook).includes(file));
     assert.equal(logCorrection(notebook, CORRECTION).json.keys[0], `${today}#c02`);
 });
 

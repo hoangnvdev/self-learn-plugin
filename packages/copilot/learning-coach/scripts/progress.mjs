@@ -12,7 +12,7 @@ import {
     parseCorrections,
     parseSessions,
 } from './lib/entries.mjs';
-import { commitNotebookChanges, getDeckPath, locateNotebook, readDeck, readText, writeFileSafely } from './lib/notebook.mjs';
+import { getDeckPath, locateNotebook, readDeck, readText, writeFileSafely } from './lib/notebook.mjs';
 import {
     LEVELS,
     checkIsInRange,
@@ -293,7 +293,7 @@ const logCorrection = (notebook, today, input) => {
     const path = join(notebook, file);
     const { text, key } = appendCorrection(readOptionalText(path), today.slice(0, 7), today, correction);
     writeFileSafely(path, text);
-    return { keys: [key], file, message: `${key} correction: ${correction.summary}` };
+    return { keys: [key], file };
 };
 
 const logSession = (notebook, today, kind, input) => {
@@ -304,14 +304,13 @@ const logSession = (notebook, today, kind, input) => {
     const path = join(notebook, file);
     const { text, key } = appendSession(readOptionalText(path), today.slice(0, 7), today, { kind, summary, fields });
     writeFileSafely(path, text);
-    return { keys: [key], file, message: `${key} ${kind}: ${summary}` };
+    return { keys: [key], file };
 };
 
 const logEntry = (notebook, data, today, [kind, ...args], input) => {
     if (args.length > 0 || (kind !== CORRECTION_KIND && !SESSION_KINDS.includes(kind))) throw new Error(USAGE);
-    const { keys, file, message } =
-        kind === CORRECTION_KIND ? logCorrection(notebook, today, input) : logSession(notebook, today, kind, input);
-    return { notebook, keys, file, commit: commitNotebookChanges(notebook, message) };
+    const saved = kind === CORRECTION_KIND ? logCorrection(notebook, today, input) : logSession(notebook, today, kind, input);
+    return { notebook, ...saved };
 };
 
 const COMMANDS = deepFreeze({

@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, rmdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -6,15 +5,13 @@ import { fileURLToPath } from 'node:url';
 import { addWritableRoots, formatWritableRoots } from './lib/codexConfig.mjs';
 import { deepFreeze } from './lib/deepFreeze.mjs';
 import { getAppFolder, getConfigPath, getInputFolder, readConfig } from './lib/home.mjs';
-import { GIT_START_FOLDER, expandHome, getDeckPath, getNotebookPath, runGit, validateNotebook, writeDeck, writeFileSafely } from './lib/notebook.mjs';
+import { expandHome, getDeckPath, getNotebookPath, validateNotebook, writeDeck, writeFileSafely } from './lib/notebook.mjs';
 import { VERSION } from './lib/version.mjs';
 
 const SCRIPTS_FOLDER = dirname(fileURLToPath(import.meta.url));
 const MIN_NODE_MAJOR = 18;
-const NOTEBOOK_BRANCH_REF = 'refs/heads/main';
 const PROFILE_FILE = 'profile.md';
 const PROFILE_TEMPLATE = join(SCRIPTS_FOLDER, 'templates', PROFILE_FILE);
-const STARTER_FILES = deepFreeze([PROFILE_FILE, 'vocab/cards.json']);
 const SKIPPED_FOLDERS = deepFreeze(['test']);
 const STAGING_SUFFIX = '.setup-new';
 const USAGE = 'Usage: node setup.mjs [--notebook <path>] [--agent codex] [--agent copilot]';
@@ -69,10 +66,9 @@ const installCodexHook = (appScripts) => {
     return `- Codex guard: ${path}. In Codex, run /hooks once and trust it: Codex skips a hook until you do.`;
 };
 
-// Codex keeps `.git` inside a writable folder read-only unless it is listed itself, and then no session can commit.
 const allowCodexSaving = (notebook) => {
     const path = join(getCodexHome(), 'config.toml');
-    const folders = [notebook, join(notebook, '.git'), getInputFolder()];
+    const folders = [notebook, getInputFolder()];
     const current = existsSync(path) ? readFileSync(path, 'utf8') : '';
     const updated = addWritableRoots(current, folders);
     if (updated === null) {
@@ -94,23 +90,10 @@ const installCopilotHook = (appScripts) => {
 
 const AGENT_INSTALLERS = deepFreeze({ codex: installCodex, copilot: installCopilotHook });
 
-const checkCanRun = (command, args) => {
-    try {
-        execFileSync(command, args, { cwd: GIT_START_FOLDER, stdio: 'ignore' });
-        return true;
-    } catch {
-        return false;
-    }
-};
-
-const checkTools = () => {
+const checkNodeVersion = () => {
     const nodeMajor = Number(process.versions.node.split('.')[0]);
     if (nodeMajor < MIN_NODE_MAJOR) {
         throw new Error(`Node.js ${MIN_NODE_MAJOR} or newer is needed; this is ${process.versions.node}.`);
-    }
-    if (!checkCanRun('git', ['--version'])) throw new Error('Git is needed. Install Git, then run setup again.');
-    if (!checkCanRun('git', ['var', 'GIT_AUTHOR_IDENT'])) {
-        throw new Error('Git has no name and email yet. Run: git config --global user.name "Your Name" and git config --global user.email "you@example.com", then run setup again.');
     }
 };
 
@@ -120,10 +103,6 @@ const buildNotebook = (folder) => {
     mkdirSync(folder, { recursive: true });
     copyFileSync(PROFILE_TEMPLATE, join(folder, PROFILE_FILE));
     writeDeck(getDeckPath(folder), { cards: [] });
-    runGit(folder, 'init', '-q');
-    runGit(folder, 'symbolic-ref', 'HEAD', NOTEBOOK_BRANCH_REF);
-    runGit(folder, 'add', '--', ...STARTER_FILES);
-    runGit(folder, 'commit', '-q', '-m', 'Start the learning notebook', '--', ...STARTER_FILES);
 };
 
 // Built next to its final place and renamed in, so a failed run never leaves a half-made notebook behind.
@@ -175,7 +154,7 @@ const saveNotebookPath = (notebook) => {
 
 const runSetup = (args) => {
     const options = parseArgs(args);
-    checkTools();
+    checkNodeVersion();
     const notebook = options.notebook ?? getNotebookPath();
     const isCreated = prepareNotebook(notebook);
     const appScripts = installApp();

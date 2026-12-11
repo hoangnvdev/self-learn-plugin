@@ -4,19 +4,14 @@ What happens behind the skills: setup, saving and the safety layers. To learn ho
 
 ## What setup does
 
-It checks Node.js and Git (including your Git name and email), then:
+It checks Node.js, then:
 
-- creates the notebook if the folder is missing or empty: `profile.md`, `vocab/cards.json`, a Git repo on `main` and a first commit. An existing notebook is left as it was; a folder with other files is refused;
+- creates the notebook if the folder is missing or empty: `profile.md` and `vocab/cards.json`. An existing notebook is left as it was; a folder with other files is refused;
 - saves the notebook path in `~/.learning-coach/config.json`;
 - copies the scripts to `~/.learning-coach/app/`, which Codex and Copilot use, and makes the input folder `~/.learning-coach/input/`;
 - with `--agent`, installs the guard for that agent.
 
 It is safe to repeat. To keep the notebook somewhere else, add `--notebook <folder>`. This does not move an existing notebook: move the folder yourself first, then run the [setup command](../README.md#install-by-hand) again with its new path. The `LEARNING_NOTEBOOK` environment variable, when set, wins over the saved path.
-
-## Commits in the notebook
-
-- After each session the script makes one local commit on `main`, with the key and summary as its message. It stages only the files the skills write, never `profile.md`.
-- The scripts run Git in the notebook with its hooks and `core.fsmonitor` turned off, so a hook you add there does not run when a skill saves. Git starts from the scripts folder, so a `git.exe` inside your project is never used.
 
 ## How skills hand text to the scripts
 
@@ -49,8 +44,8 @@ The coach also gives no links: `daily` names the official docs page to look up i
 
 The rules live in `scripts/guard/core.mjs` and do not depend on any agent. A small adapter turns one agent's hook format into those rules:
 
-- **Claude Code:** `scripts/guard/claude.mjs`, set in each skill's `hooks`. It turns on when you start a skill and stays on until `/clear`, so run `/clear` before other work in the same session. If the guard itself fails, the call is blocked.
-- **Codex CLI and GitHub Copilot (CLI and VS Code):** `scripts/guard/codex.mjs` and `scripts/guard/copilot.mjs`, installed by `setup.mjs --agent codex` and `setup.mjs --agent copilot` into `~/.codex/hooks.json` (other hooks there are kept) and `~/.copilot/hooks/learning-coach.json`. These agents cannot tie a hook to one skill, so the hook runs on every tool call and does nothing until a session runs a learning-coach script or names a learning-coach skill file; from then on that session is guarded until you start a new one. Markers live in `~/.learning-coach/guard/sessions/` and are removed after 7 days.
+- **Claude Code:** `scripts/guard/claude.mjs`, set in each skill's `hooks`. It turns on when you start a skill and stays on until `/clear`, so run `/clear` before other work in the same session. Sessions without a lesson never run it. If the guard itself fails, the call is blocked.
+- **Codex CLI and GitHub Copilot (CLI and VS Code):** `scripts/guard/codex.mjs` and `scripts/guard/copilot.mjs`, installed by `setup.mjs --agent codex` and `setup.mjs --agent copilot` into `~/.codex/hooks.json` (other hooks there are kept) and `~/.copilot/hooks/learning-coach.json`. These agents cannot tie a hook to one skill, so the hook runs before every tool call in every session (about 0.1 seconds each; Codex shows its name, "Learning session guard") and does nothing until a session runs a learning-coach script or names a learning-coach skill file; from then on that session is guarded until you start a new one. Markers live in `~/.learning-coach/guard/sessions/` and are removed after 7 days.
 
 Gaps on these agents, compared with Claude Code:
 

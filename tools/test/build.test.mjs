@@ -70,6 +70,16 @@ test('skills start only when the learner asks, on every agent', () => {
     });
 });
 
+test('every skill advises a separate session, before it starts and in its first message', () => {
+    const outputs = buildOutputMap();
+    readSourceSkills().forEach((skill) =>
+        Object.entries(AGENTS).forEach(([name, agent]) => {
+            const text = outputs.get(`${agent.skillsDir.replaceAll('\\', '/')}/${skill.name}/SKILL.md`);
+            assert.match(text, /^description: .*Best started in a separate session\.$/m, `${name} ${skill.name}`);
+            assert.match(text, name === 'claude' ? /💡 Lessons work best in a separate session\..*until you type `\/clear`/ : /💡 Lessons work best in a separate session\..*in a new session\./);
+        }));
+});
+
 test('the Codex and Copilot packages carry every script setup needs, and no tests', () => {
     const outputs = buildOutputMap();
     OTHER_AGENTS.forEach((agent) => {

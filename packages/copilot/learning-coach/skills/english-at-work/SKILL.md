@@ -1,6 +1,6 @@
 ---
 name: english-at-work
-description: Improve the English in a PR description, commit message, Slack message or email, explain why, and log the correction to the learning notebook.
+description: Improve the English in a PR description, commit message, Slack message or email, explain why, and log the correction to the learning notebook. Best started in a separate session.
 argument-hint: "[text | my last commit message | this PR description]"
 disable-model-invocation: true
 ---
@@ -11,9 +11,11 @@ Improve one piece of work writing, teach a little from it, and log it. The learn
 
 Input: the text the learner typed after the skill name
 
+If this conversation already held other work before this skill started, begin your first message with this one line, then go on with the lesson: "💡 Lessons work best in a separate session. From now on this one allows only the lesson, so continue your other work in a new session." Show it once, and not when the conversation started with a lesson.
+
 ## 0. Check the scripts
 
-Before anything else, run `node "$HOME/.learning-coach/app/scripts/progress.mjs" check-app 0.8.3` with your shell tool, as its own command and exactly as written. If `advice` is not null, show it in one line and go on. If the command fails, say in one line that the learning-coach scripts are missing or out of date and that setup fixes it, then stop. Otherwise do not mention this step.
+Before anything else, run `node "$HOME/.learning-coach/app/scripts/progress.mjs" check-app 0.9.0` with your shell tool, as its own command and exactly as written. If `advice` is not null, show it in one line and go on. If the command fails, say in one line that the learning-coach scripts are missing or out of date and that setup fixes it, then stop. Otherwise do not mention this step.
 
 Whenever setup is needed, show the learner this command to run in their own terminal, and never run it yourself: `node "<plugin folder>/scripts/setup.mjs" --agent copilot`. Replace `<plugin folder>` with the full path of the folder two levels above the one that holds this SKILL.md.
 
@@ -74,7 +76,7 @@ If the text is already good, say so, give at most one optional improvement, and 
 
 Start only after the full reply from section 2 is visible to the learner. Log what that reply says, once per submitted text, leaving out "Read aloud". Skip logging if nothing needed correcting, or if the learner asked not to log. Follow-up questions about a correction are not new corrections.
 
-1. Run `node "$HOME/.learning-coach/app/scripts/progress.mjs" where` with your shell tool, as its own command. It returns `notebook`, `today` and `inputFile`. If it fails (no notebook, not a git repo, not on `main`), log nothing: show its message in one line and stop. Do not create or repair the notebook.
+1. Run `node "$HOME/.learning-coach/app/scripts/progress.mjs" where` with your shell tool, as its own command. It returns `notebook`, `today` and `inputFile`. If it fails (such as no notebook), log nothing: show its message in one line and stop. Do not create or repair the notebook.
 2. Add the "Remember" phrase as a card. Card text never goes in a command. Write it as JSON to `inputFile`, with your file-writing tool, never through a shell command:
 
    ```json
@@ -88,9 +90,7 @@ Start only after the full reply from section 2 is visible to the learner. Log wh
    {"for": "log correction", "kind": "Slack message", "summary": "<summary>", "original": "<original>", "improved": "<improved>", "why": ["Tone: …"], "remember": ["take a look at"]}
    ```
 
-   Then run `node "$HOME/.learning-coach/app/scripts/progress.mjs" log correction`. It writes the entry to this month's corrections file with its key, such as `2026-12-01#c03`, and makes a local commit of the notebook files only. Nothing is pushed: whether the notebook is ever published is the learner's choice. If it reports a problem with the input file, write the file again and rerun.
-
-Never run git in the notebook yourself.
+   Then run `node "$HOME/.learning-coach/app/scripts/progress.mjs" log correction`. It writes the entry to this month's corrections file with its key, such as `2026-12-01#c03`. If it reports a problem with the input file, write the file again and rerun.
 
 Finish with one line saying what was saved, using the `keys` and `file` that `log correction` printed, for example: `Logged 2026-01-15#c02 to corrections/2026-01.md, 1 card added (first due 2026-01-16), saved locally.` Report any step that did not happen.
 
