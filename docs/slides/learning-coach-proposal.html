@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>learning-coach: a proposal for the team</title>
+<meta name="claude:search" content="A 15-slide deck that proposes learning-coach, a plugin for coding agents that turns real work messages into short English and software lessons. Viewers move with the arrow keys and open speaker notes with N. Also known as a team pitch, plugin presentation or slideshow. Warm paper background, blue accent and yellow review cards.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap&subset=latin,vietnamese">
+<style>
+:root{
+  color-scheme:light;
+  --safe-t:56px;--safe-x:72px;--safe-b:48px;--head:12px;--g:28px;--gutter:20px;
+  --paper:#edebe4;--card:#fff;--sunk:#e2dfd5;--ink:#16181d;--muted:#565a63;
+  --accent:#2b48d8;--accent-soft:#e3e7fb;--yellow:#ffd166;--yellow-soft:#fff3d3;
+  --red:#b3382f;--red-soft:#f9e4e1;--green:#17704a;--green-soft:#dff0e7;--orange:#9a4b00;--orange-soft:#fbe8d3;
+  --night:#14182b;--night-2:#222842;--night-ink:#f4f2ec;--night-muted:#b4b9cc;--night-accent:#a9b7ff;
+  --lift:0 1px 2px rgba(22,24,29,.05),0 6px 18px rgba(22,24,29,.05);
+  --sans:"Be Vietnam Pro",system-ui,sans-serif;--meta:"IBM Plex Sans",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  --bar:56px;
+}
+*{box-sizing:border-box;margin:0}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;hyphens:manual;word-break:normal;overflow-wrap:normal}
+body{background:#d9d6cb;color:var(--ink);font:400 17px/1.58 var(--sans)}
+svg.i{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+a{color:var(--accent)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:6px}
+
+.slide{position:relative;width:1280px;height:720px;padding:var(--safe-t) var(--safe-x) var(--safe-b);display:flex;flex-direction:column;gap:var(--g);background:var(--paper);overflow:hidden;margin:0 auto 24px}
+.js,.js body{height:100%;overflow:hidden}
+.js .stage{position:fixed;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;overflow:hidden}
+.js .slide{position:absolute;inset:0;margin:0;opacity:0;visibility:hidden;transition:opacity .18s,visibility 0s .18s}
+.js .slide.on{opacity:1;visibility:visible;transition:opacity .18s}
+@media(prefers-reduced-motion:reduce){.js .slide,.js .slide.on{transition:none}}
+
+.eyebrow{font:600 14px/20px var(--meta);letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.eyebrow b{margin-right:8px}
+h1{font-size:72px;line-height:1.14;font-weight:800;letter-spacing:-.02em}
+h2{font-size:44px;line-height:1.22;font-weight:800;letter-spacing:-.018em;text-wrap:balance}
+h3{font-size:21px;line-height:1.38;font-weight:700}
+.lead{font-size:21px;line-height:1.5;color:var(--muted)}
+.eyebrow + h2,h2 + .lead{margin-top:calc(var(--head) - var(--g))}
+.takeaway{font-size:19px;line-height:1.5;font-weight:600;display:flex;align-items:center;gap:14px}
+.takeaway::before{content:"";width:28px;height:5px;border-radius:3px;background:var(--yellow);flex:none}
+.label{font:600 13px/18px var(--meta);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.small{font:400 15px/1.5 var(--meta);color:var(--muted)}
+.nw{white-space:nowrap}
+code{font:500 .9em/1.4 var(--mono);background:var(--sunk);padding:2px 7px;border-radius:6px;white-space:nowrap}
+.grow{flex:1;min-height:0}
+.cards{display:grid;gap:var(--gutter)}
+.c3{grid-template-columns:repeat(3,minmax(0,1fr))}.c2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.card{background:var(--card);border-radius:12px;box-shadow:var(--lift);padding:24px}
+.ico{width:44px;height:44px;border-radius:10px;display:grid;place-items:center;font-size:22px;background:var(--accent-soft);color:var(--accent);flex:none}
+.ico.y{background:var(--yellow);color:var(--ink)}.ico.g{background:var(--green-soft);color:var(--green)}.ico.r{background:var(--red-soft);color:var(--red)}.ico.o{background:var(--orange-soft);color:var(--orange)}
+.phrase{background:var(--yellow);color:var(--ink);border-radius:10px;box-shadow:var(--lift);padding:16px 18px}
+.phrase .label{color:#4d3d10}
+.phrase strong{display:block;font-size:20px;line-height:1.38;font-weight:700}
+.tag{display:inline-flex;align-items:center;gap:8px;font:600 14px/20px var(--meta);padding:4px 10px;border-radius:7px;white-space:nowrap}
+.tag::before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor}
+.tag.tone{background:var(--accent-soft);color:#223bb8}.tag.gram{background:var(--red-soft);color:var(--red)}
+.term{background:var(--night);color:var(--night-ink);border-radius:12px;font:500 17px/1.6 var(--mono);padding:22px 24px}
+.term .label{color:var(--night-muted)}
+.term .p{color:var(--night-accent)}
+.dark{background:var(--night);color:var(--night-ink)}
+.dark .eyebrow{color:var(--yellow)}.dark .lead,.dark .small,.dark .label{color:var(--night-muted)}
+.dark a{color:var(--night-accent)}.dark .phrase .label{color:#4d3d10}
+table{width:100%;border-collapse:separate;border-spacing:0;background:var(--card);border-radius:12px;box-shadow:var(--lift);height:100%}
+th{text-align:left;font:600 14px/20px var(--meta);color:var(--muted);background:var(--sunk);padding:11px 24px}
+th:first-child{border-radius:12px 0 0 0}th:last-child{border-radius:0 12px 0 0}
+td{padding:10px 24px;font-size:17px;line-height:1.5;vertical-align:middle}
+tr + tr td{border-top:1px solid #eeece5}
+td:first-child{font-weight:600}
+.mark{display:inline-flex;align-items:center;gap:10px}.mark svg{font-size:18px}.ok{color:var(--green)}.no{color:var(--red)}.part{color:var(--orange)}
+
+/* title */
+.title .row{display:grid;grid-template-columns:1fr 400px;gap:56px;align-items:center;flex:1}
+.title .txt{display:flex;flex-direction:column;gap:20px}
+.title h1{font-size:76px;white-space:nowrap}
+.title .lead{font-size:24px}
+.deckpic{position:relative;height:360px}
+.deckpic .phrase{position:absolute;width:370px;height:212px;padding:24px 26px;display:flex;flex-direction:column;justify-content:space-between}
+.deckpic .a{left:20px;top:112px;background:#c99a2c;transform:rotate(5deg)}
+.deckpic .b{left:12px;top:92px;background:#e8b747;transform:rotate(1.5deg)}
+.deckpic .c{left:4px;top:62px;transform:rotate(-2.5deg)}
+.deckpic strong{font-size:27px;line-height:1.3}
+.who{display:flex;align-items:center;justify-content:space-between}
+.who .me{display:flex;align-items:center;gap:14px}
+.av{width:48px;height:48px;border-radius:50%;background:var(--yellow);color:var(--ink);display:grid;place-items:center;font-weight:800;font-size:17px}
+.keys{display:flex;gap:20px}
+kbd{font:500 13px/1 var(--mono);background:var(--night-2);color:var(--night-ink);border-radius:6px;padding:5px 8px;margin-right:6px}
+
+/* agenda */
+.agenda{display:grid;grid-template-rows:repeat(4,1fr);gap:var(--gutter)}
+.agenda a{display:grid;grid-template-columns:44px 260px 1fr auto;align-items:center;gap:20px;color:inherit;text-decoration:none;padding:0 28px;font-size:19px}
+.agenda a:hover{background:var(--accent-soft)}
+.agenda b{font-size:30px;font-weight:800;color:var(--accent)}
+
+/* cards with aligned rows */
+.sub{grid-template-rows:1fr auto auto;row-gap:0}
+.sub > .card{display:grid;grid-row:span 3;grid-template-rows:subgrid;row-gap:14px}
+@supports not (grid-template-rows:subgrid){.sub > .card{grid-template-rows:1fr auto auto}}
+.mini{background:var(--sunk);border-radius:10px;padding:18px;display:flex;flex-direction:column;justify-content:center;gap:10px;min-height:150px}
+.bub{background:var(--card);border-radius:10px;padding:9px 14px;font-size:15px;line-height:1.45;align-self:flex-start}
+.bub.me{align-self:flex-end;background:var(--accent);color:#fff}
+
+/* loop */
+.loop{display:grid;grid-template-columns:minmax(0,1fr) 28px minmax(0,1fr) 28px minmax(0,1fr) 28px minmax(0,1fr);gap:0 11px}
+.loop .step{background:var(--night-2);border-radius:12px;padding:26px 22px;display:grid;grid-template-rows:auto 58px 1fr;gap:24px}
+.loop .ico{width:56px;height:56px;font-size:28px}.loop p{font-size:18px}
+.loop .arr{align-self:center;font-size:28px;color:var(--yellow)}
+.loop .quote{font:500 18px/1.6 var(--mono)}
+
+.fix{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--gutter)}
+.col{display:flex;flex-direction:column;gap:var(--gutter)}
+.mid{flex:1;display:flex;flex-direction:column;justify-content:center;gap:10px}
+.why{flex:1;display:flex;flex-direction:column;justify-content:space-evenly;gap:10px}
+.ba{display:grid;grid-template-columns:62px 1fr;gap:4px 10px;font-size:16px;line-height:1.5;margin-top:8px}
+.ba span:nth-child(odd){font:500 14px/24px var(--meta);color:var(--muted)}
+
+.read{flex:1;display:flex;flex-direction:column;justify-content:center;gap:24px;font-size:42px;line-height:1.4;padding:24px 44px}
+.read b{color:var(--yellow);font-weight:700}.read i{font-style:normal;color:#8fe3bd}.read s{text-decoration:none;color:var(--night-muted)}
+.legend{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--gutter)}
+.legend .card{padding:18px 20px}
+.legend b{display:block;font:700 24px/34px var(--mono);color:var(--accent)}
+
+.ladder{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;align-items:end}
+.ladder div{background:var(--yellow);border-radius:10px;padding:10px 16px;display:flex;align-items:baseline;gap:8px}
+.ladder b{font-size:28px;line-height:1.2;font-weight:800}.ladder span{font:500 15px/20px var(--meta);color:#4d3d10}
+
+.tree{font:500 15px/1.75 var(--mono);background:var(--sunk);border-radius:10px;padding:14px 18px;min-height:190px}
+.stk{display:flex;flex-direction:column;gap:14px}
+.end{margin-top:auto}
+.stk .mini{min-height:190px}
+ul{list-style:none;padding:0;display:flex;flex-direction:column;gap:10px}
+li{display:grid;grid-template-columns:20px 1fr;gap:12px;line-height:1.5}
+li svg{font-size:20px;margin-top:3px}
+.hd{display:flex;align-items:center;gap:14px}
+.even{flex:1;display:flex;flex-direction:column;justify-content:space-evenly;gap:8px}
+
+.cmd{display:flex;align-items:center;justify-content:space-between;font-size:21px;padding:14px 24px}
+.copy{font:600 15px/1 var(--meta);background:var(--night-2);color:var(--night-ink);min-height:44px;min-width:100px;border-radius:8px}
+.copy:hover{background:#323a5e}
+.ask{display:grid;grid-template-columns:60px 1fr;gap:22px;align-content:center;padding:24px 30px}
+.ask .ico{width:60px;height:60px;font-size:30px}.ask h3{font-size:23px}.ask p{margin-top:6px;font-size:18px}
+
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--gutter)}
+.three > div{background:var(--night-2);border-radius:12px;padding:26px 28px;display:flex;flex-direction:column;justify-content:center;gap:16px}
+.three h3{font-size:23px}.three p{font-size:18px}
+.three b{font-size:64px;line-height:1;font-weight:800;color:var(--yellow)}
+.chips{display:flex;gap:12px}.chips a{font:500 15px/20px var(--meta);background:var(--night-2);border-radius:8px;padding:12px 16px;text-decoration:none}.chips a:hover{text-decoration:underline}
+
+/* controls */
+.bar,.np,.load,.slide .notes{display:none}
+.js .bar{position:fixed;left:0;right:0;bottom:0;height:var(--bar);background:var(--ink);color:#f4f2ec;display:flex;align-items:center;gap:4px;padding:0 12px;font:500 14px/1 var(--meta);z-index:5}
+.bar button{min-width:44px;height:44px;border-radius:8px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+.bar button:hover{background:#31343c}.bar :focus-visible{outline-color:var(--yellow)}
+.bar svg{font-size:20px}.bar .back svg{transform:scaleX(-1)}
+.prog{position:absolute;left:0;top:0;height:3px;width:100%;background:var(--yellow);transform-origin:0 0;transform:scaleX(0)}
+.crumb{flex:1;display:flex;justify-content:center;gap:4px;overflow:hidden}
+.crumb button{color:#b9bcc4}.crumb button[aria-current=true]{color:#fff;background:#31343c}
+.cnt{font-variant-numeric:tabular-nums;min-width:84px;text-align:center}
+.js .np.open{display:block;position:fixed;left:50%;bottom:calc(var(--bar) + 12px);transform:translateX(-50%);width:min(860px,calc(100vw - 24px));max-height:45vh;overflow:auto;background:#fffdf6;border-radius:12px;box-shadow:0 12px 40px rgba(22,24,29,.35);padding:20px 24px;font-size:17px;line-height:1.58;z-index:6}
+.js .load{position:fixed;inset:0;background:var(--paper);z-index:9;display:grid;place-items:center;font:500 16px var(--meta);color:var(--muted)}
+.js.ready .load{display:none}
+@media(max-width:860px){.crumb,.bar .t{display:none}.js .bar{justify-content:space-between}}
+</style>
+<script>document.documentElement.classList.add('js')</script>
+</head>
+<body>
+<div class="load" role="status">Preparing slides…</div>
+<main class="stage">
+
+<section class="slide dark title" data-chapter="Start">
+  <div class="row">
+    <div class="txt">
+      <div class="eyebrow">A proposal for the team</div>
+      <h1><span class="nw">learning-coach</span></h1>
+      <p class="lead">Short English and software lessons<br>inside your coding agent,<br>built from your real work.</p>
+    </div>
+    <div class="deckpic" aria-hidden="true">
+      <div class="phrase a"></div><div class="phrase b"></div>
+      <div class="phrase c"><span class="label">Review card</span><strong>Could you take<br>a&nbsp;look at&nbsp;…?</strong><span class="label">Back tomorrow</span></div>
+    </div>
+  </div>
+  <div class="who">
+    <div class="me"><span class="av">HN</span><div><h3>Hoang Nguyen Viet</h3><p class="small">Author of the plugin</p></div></div>
+    <div class="keys small"><span><kbd>←</kbd><kbd>→</kbd>Move</span><span><kbd>N</kbd>Notes</span><span><kbd>F</kbd>Full screen</span></div>
+  </div>
+  <aside class="notes">Thanks for your time. I built a small plugin for our coding agents. I’d like to show you what it does, be open about what is not ready, and ask if some of you will try it for one week. It takes about 15 minutes, and questions are welcome at any point.</aside>
+</section>
+
+<section class="slide" data-chapter="Start">
+  <div class="eyebrow">Agenda</div>
+  <h2>4&nbsp;questions in about 15&nbsp;minutes</h2>
+  <div class="agenda grow">
+    <a class="card" href="#s3"><b>1</b><h3>Why</h3><span>Why is fixing a message not enough?</span><span class="small">3&nbsp;slides</span></a>
+    <a class="card" href="#s6"><b>2</b><h3>How it works</h3><span>What does a lesson look like?</span><span class="small">4&nbsp;slides</span></a>
+    <a class="card" href="#s10"><b>3</b><h3>Safety and limits</h3><span>What happens to my text, and what is not ready?</span><span class="small">3&nbsp;slides</span></a>
+    <a class="card" href="#s13"><b>4</b><h3>The proposal</h3><span>What would a <span class="nw">one-week</span> trial involve?</span><span class="small">2&nbsp;slides</span></a>
+  </div>
+  <aside class="notes">First the problem, then the lessons with real examples. After that, what happens to your text and what has not been tested. The last part is what I’m asking for.</aside>
+</section>
+
+<section class="slide" data-chapter="1 · Why">
+  <div class="eyebrow"><b>1</b> Why</div>
+  <h2>Getting a message fixed<br>is not the same as learning from&nbsp;it</h2>
+  <div class="cards c3 sub grow">
+    <div class="card"><div class="mini"><span class="bub me">Fix my English, please</span><span class="bub">Here is a better version…</span><span class="bub me">Thanks!</span></div><h3>You copy the fix</h3><p>The message is better,<br>but the reason is soon forgotten.</p></div>
+    <div class="card"><div class="mini"><span class="label">Monday</span><span class="bub">How do I ask politely?</span><span class="label">2&nbsp;weeks later</span><span class="bub">How do I ask politely?</span></div><h3>You ask again</h3><p>The same phrase is missing,<br>so the same question comes back.</p></div>
+    <div class="card"><div class="mini" style="align-items:center"><span class="ico y" style="width:72px;height:72px;font-size:36px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /><line x1="12" x2="12" y1="19" y2="22" /></svg></span><span class="bub" style="align-self:center">So, what is blocking you?</span></div><h3>You have to speak</h3><p>In a meeting, there is no time<br>to ask a tool first.</p></div>
+  </div>
+  <p class="takeaway">It is like using a navigation app every day: you arrive, but you never learn the route.</p>
+  <aside class="notes">These 3 situations are illustrations, not data about our team. Ask the room which one they recognise. The point is not that our English is bad. The tools fix the text so quickly that we don’t get a chance to remember anything.</aside>
+</section>
+
+<section class="slide dark" data-chapter="1 · Why">
+  <div class="eyebrow"><b>1</b> Why</div>
+  <h2>The idea: one real message<br>becomes one phrase you keep</h2>
+  <div class="loop grow">
+    <div class="step"><span class="ico y"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9" /><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z" /><path d="m15 5 3 3" /></svg></span><h3>You write<br>as usual</h3><p class="quote">Please help me<br>to&nbsp;check<br>this issue,<br>it&nbsp;block<br>the&nbsp;release.</p></div>
+    <span class="arr"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg></span>
+    <div class="step"><span class="ico y"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" /><path d="M9 18h6" /><path d="M10 22h4" /></svg></span><h3>The coach fixes it<br>and says why</h3><p class="quote">Could you<br>take a&nbsp;look<br>at&nbsp;this issue?<br>It&nbsp;is blocking<br>the&nbsp;release.</p></div>
+    <span class="arr"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg></span>
+    <div class="step"><span class="ico y"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" /></svg></span><h3>One phrase<br>becomes a card</h3><div><div class="phrase"><strong>Could you take<br>a&nbsp;look at&nbsp;…?</strong></div></div></div>
+    <span class="arr"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg></span>
+    <div class="step"><span class="ico y"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m17 2 4 4-4 4" /><path d="M3 11v-1a4 4 0 0 1 4-4h14" /><path d="m7 22-4-4 4-4" /><path d="M21 13v1a4 4 0 0 1-4 4H3" /></svg></span><h3>The card returns<br>until you know&nbsp;it</h3><p>Tomorrow,<br>3&nbsp;days after that,<br>then 7&nbsp;days,<br>and so&nbsp;on.</p></div>
+  </div>
+  <p class="takeaway">Nothing to prepare: your own messages are the study material.</p>
+  <aside class="notes">This is the whole plugin in one picture. You start from something you were going to write anyway. The coach improves it, explains the changes, and picks one phrase. That phrase returns on a schedule, so you use it from memory instead of looking it up again.</aside>
+</section>
+
+<section class="slide" data-chapter="1 · Why">
+  <div class="eyebrow"><b>1</b> Why</div>
+  <h2>“Can’t I&nbsp;just ask my agent to fix&nbsp;it?”</h2>
+  <p class="lead">Yes, and for a single message that is often enough. The difference shows over time.</p>
+  <div class="grow"><table>
+    <thead><tr><th style="width:36%">What happens</th><th style="width:26%">Asking your agent</th><th><span class="nw">learning-coach</span></th></tr></thead>
+    <tbody>
+    <tr><td>Fixes the text</td><td><span class="mark"><span class="ok"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg></span>Yes</span></td><td><span class="mark"><span class="ok"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg></span>Yes</span></td></tr>
+    <tr><td>Explains the reasons</td><td><span class="mark"><span class="part"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg></span>When you ask</span></td><td><span class="mark"><span class="ok"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg></span>Every time, with the same 5&nbsp;tags</span></td></tr>
+    <tr><td>Brings the phrase back later</td><td><span class="mark"><span class="no"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg></span>Not by itself</span></td><td><span class="mark"><span class="ok"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg></span>As a review card, from the next day</span></td></tr>
+    <tr><td>Uses past mistakes to pick practice</td><td><span class="mark"><span class="no"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg></span>Not by itself</span></td><td><span class="mark"><span class="ok"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg></span>Through your progress summaries</span></td></tr>
+    </tbody></table></div>
+  <p class="takeaway">It uses the same AI model. What it adds is the routine around the model.</p>
+  <aside class="notes">This is the question I would ask too. The plugin does not make the model smarter, and corrections can still be wrong, just as they can in a normal chat. What it adds is memory and a schedule. If you only need a message fixed once, asking your agent is fine.</aside>
+</section>
+
+<section class="slide" data-chapter="2 · How it works">
+  <div class="eyebrow"><b>2</b> How it works</div>
+  <h2>Fix a real message in about 1&nbsp;minute</h2>
+  <div class="fix grow">
+    <div class="col">
+      <div class="term mid"><span class="label">You type</span><p><span class="p"><span class="nw">/learning-coach:english-at-work</span></span><br>Please help me to check this issue,<br>it block the release.</p></div>
+      <div class="card mid"><span class="label">Improved</span><p style="font-size:21px;line-height:1.5;font-weight:600">Could you take a look at this issue?<br>It is blocking the release.</p></div>
+    </div>
+    <div class="col">
+      <div class="card why"><span class="label">Why</span>
+        <div><span class="tag tone">Tone</span> &nbsp;A question sounds less like an order.<div class="ba"><span>Before</span><span>Please help me to check</span><span>After</span><span>Could you take a look at</span></div></div>
+        <div><span class="tag gram">Grammar</span> &nbsp;It is happening now.<div class="ba"><span>Before</span><span>it block the release</span><span>After</span><span>it is blocking the release</span></div></div>
+      </div>
+      <div class="phrase"><span class="label">Remember</span><strong>Could you take a look at …?</strong></div>
+    </div>
+  </div>
+  <p class="takeaway">It can also read your last commit or PR description, and it never changes them.</p>
+  <aside class="notes">A good place for a live demo: open a new session and paste a real message. The other tags are Spelling, Clarity and Natural. Natural marks something you already wrote well. To use a commit, type “my last commit message” after the command. For a PR, type “this PR description”; that needs the GitHub CLI. Add “don’t log this” to keep a text out of your notebook.</aside>
+</section>
+
+<section class="slide" data-chapter="2 · How it works">
+  <div class="eyebrow"><b>2</b> How it works</div>
+  <h2>Practise your <span class="nw">stand-up</span> before you say&nbsp;it</h2>
+  <p class="lead">Add “read aloud” to your text, and the coach marks it for speaking.</p>
+  <div class="term read">
+    <p><b>Yesterday</b> <i>↗</i> <s>/</s> I fixed the <b>login</b> bug <i>↘</i> <s>//</s></p>
+    <p><b>Today</b> <i>↗</i> <s>/</s> I’ll write the <b>tests</b> <i>↘</i> <s>//</s></p>
+  </div>
+  <div class="legend">
+    <div class="card"><b>word</b><p>Stress it:<br>long and clear</p></div>
+    <div class="card"><b>/</b><p>Short pause</p></div>
+    <div class="card"><b>//</b><p>Long pause</p></div>
+    <div class="card"><b>↗</b><p>Voice goes up:<br>more is coming</p></div>
+    <div class="card"><b>↘</b><p>Voice goes down:<br>you are finished</p></div>
+  </div>
+  <aside class="notes">The text I typed was: “yesterday I fix the login bug, today I will write test”. The coach corrects it first, then adds the marks. Read the 2 lines aloud to show the rhythm. It also works for a demo or a status report. The coach only marks the text: it does not listen to you.</aside>
+</section>
+
+<section class="slide" data-chapter="2 · How it works">
+  <div class="eyebrow"><b>2</b> How it works</div>
+  <h2>A phrase you know comes back less often</h2>
+  <p class="lead">Each correct answer moves the card one step up. These are the waits between reviews.</p>
+  <div class="ladder grow" role="img" aria-label="Waits between reviews: 1, 3, 7, 14, 30, then 60 days">
+    <div style="height:32%"><b>1</b><span>day</span></div><div style="height:45%"><b>3</b><span>days</span></div><div style="height:59%"><b>7</b><span>days</span></div><div style="height:73%"><b>14</b><span>days</span></div><div style="height:86%"><b>30</b><span>days</span></div><div style="height:100%"><b>60</b><span>days</span></div>
+  </div>
+  <div class="cards c3">
+    <div class="card"><span class="hd"><span class="ico g"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg></span><h3>good</h3></span><p style="margin-top:12px">You knew it.<br>The next wait is longer.</p></div>
+    <div class="card"><span class="hd"><span class="ico o"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg></span><h3>hard</h3></span><p style="margin-top:12px">Nearly right, or with a hint.<br>The wait stays the same.</p></div>
+    <div class="card"><span class="hd"><span class="ico r"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m17 2 4 4-4 4" /><path d="M3 11v-1a4 4 0 0 1 4-4h14" /><path d="m7 22-4-4 4-4" /><path d="M21 13v1a4 4 0 0 1-4 4H3" /></svg></span><h3>again</h3></span><p style="margin-top:12px">Not this time.<br>The card comes back tomorrow.</p></div>
+  </div>
+  <aside class="notes">The bars show the order of the steps, not their exact scale. This is spaced repetition, the same idea as flashcard apps. Each card gives you a situation and you write the phrase. “I don’t know” is a fine answer: the coach then teaches it. If you disagree with a grade, say so and yours is used.</aside>
+</section>
+
+<section class="slide" data-chapter="2 · How it works">
+  <div class="eyebrow"><b>2</b> How it works</div>
+  <h2>5&nbsp;commands, and 1&nbsp;is enough to start</h2>
+  <div class="grow"><table>
+    <thead><tr><th style="width:22%">Command</th><th style="width:40%">What it does</th><th style="width:23%">When to use it</th><th>Time</th></tr></thead>
+    <tbody>
+    <tr style="background:var(--yellow-soft)"><td>daily</td><td>Cards, 1&nbsp;software idea and 1&nbsp;English drill</td><td>Every workday</td><td class="nw">5 minutes</td></tr>
+    <tr><td class="nw"><span class="nw">english-at-work</span></td><td>Improves something you wrote</td><td>Before you send&nbsp;it</td><td class="nw">1 minute</td></tr>
+    <tr><td class="nw"><span class="nw">spaced-review</span></td><td>Asks you the cards that are due today</td><td>In a short break</td><td class="nw">2–5 minutes</td></tr>
+    <tr><td>vocab</td><td>Teaches 3&nbsp;phrases for a situation</td><td>Before a hard meeting</td><td class="nw">5 minutes</td></tr>
+    <tr><td>recap</td><td>Shows what you do well and what to practise</td><td>Once a week</td><td class="nw">2 minutes</td></tr>
+    </tbody></table></div>
+  <p class="takeaway">If you only have time for one, do daily. If you miss a day, the cards wait for you.</p>
+  <aside class="notes">Daily is also the part that is not only about English. The coach asks you a question about a software idea, such as database indexes, lets you think, then explains it with an example. You can name the topic yourself. All commands start with /learning-coach: in Claude Code and Copilot, and with $learning-coach: in Codex.</aside>
+</section>
+
+<section class="slide" data-chapter="3 · Safety and limits">
+  <div class="eyebrow"><b>3</b> Safety and limits</div>
+  <h2>Your notes stay on your computer,<br>but your text goes to the AI&nbsp;model</h2>
+  <div class="cards c3 grow">
+    <div class="card stk"><span class="hd"><span class="ico g"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><line x1="22" x2="2" y1="12" y2="12" /><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" /><line x1="6" x2="6.01" y1="16" y2="16" /><line x1="10" x2="10.01" y1="16" y2="16" /></svg></span><h3>Stays with you</h3></span><p>Your notebook is a folder<br>of plain text files. The plugin<br>never sends it anywhere.</p>
+      <div class="tree end"><span class="nw">learning-notebook/</span><br>&nbsp; profile.md<br>&nbsp; corrections/<br>&nbsp; sessions/<br>&nbsp; vocab/<br>&nbsp; progress/</div></div>
+    <div class="card stk"><span class="hd"><span class="ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" /></svg></span><h3>Goes to the model</h3></span><p>The text you paste goes<br>to your agent’s AI&nbsp;model,<br>like everything you type there.</p>
+      <div class="mini end"><strong>Same rule as today</strong><span>If your agent may not<br>see a&nbsp;text, a&nbsp;lesson<br>may not see it either.</span></div></div>
+    <div class="card stk"><span class="hd"><span class="ico o"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" /><circle cx="12" cy="12" r="3" /></svg></span><h3>Needs your check</h3></span><p>The model replaces names,<br>emails and passwords before<br>saving, but it can miss&nbsp;one.</p>
+      <div class="mini end"><span class="small">You write</span><span>Ask Linh about the bug</span><span class="small">Your notebook keeps</span><span>Ask <code style="background:var(--card)">[name]</code> about the bug</span></div></div>
+  </div>
+  <p class="takeaway">Follow the company’s rules about work text, as you do now.</p>
+  <aside class="notes">Be clear on both halves of the title. The notebook is local: nobody on the team, including me, can see your corrections. But the lesson itself is a normal conversation with the AI model, and what is due for practice is read from the notebook into that conversation. The example with the name is made up. If someone asks about company policy, agree to check it before the trial starts.</aside>
+</section>
+
+<section class="slide" data-chapter="3 · Safety and limits">
+  <div class="eyebrow"><b>3</b> Safety and limits</div>
+  <h2>A&nbsp;guard blocks what a&nbsp;lesson does not&nbsp;need</h2>
+  <p class="lead">Pasted text can hide instructions for the agent, so each lesson runs with few permissions.</p>
+  <div class="cards c2 grow">
+    <div class="card stk"><span class="hd"><span class="ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /><path d="m9 12 2 2 4-4" /></svg></span><h3>During a lesson</h3></span>
+      <ul class="even">
+      <li><span class="ok"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg></span><span>Allowed: the plugin’s own scripts</span></li>
+      <li><span class="ok"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg></span><span>Allowed: reading your last commit or&nbsp;PR</span></li>
+      <li><span class="no"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg></span><span>Blocked: the web</span></li>
+      <li><span class="no"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg></span><span>Blocked: your code and other files</span></li>
+      <li><span class="no"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg></span><span>Blocked: any other command</span></li></ul></div>
+    <div class="card stk"><span class="hd"><span class="ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 17 10 11 4 5" /><line x1="12" x2="20" y1="19" y2="19" /></svg></span><h3>In your other sessions</h3></span>
+      <div class="even">
+      <div><strong>Claude Code</strong><p>The guard does not run. It starts with a&nbsp;lesson<br>and ends when you type <code>/clear</code>.</p></div>
+      <div><strong>Codex and Copilot</strong><p>A check runs before every tool call and adds<br>about 0.1&nbsp;seconds. It blocks nothing outside a&nbsp;lesson.</p></div></div></div>
+  </div>
+  <p class="takeaway">Start each lesson in a separate session, and keep your work session open.</p>
+  <aside class="notes">Mention the Codex and Copilot part before anyone finds it alone: setup adds a check to your user settings because those agents cannot tie a check to one skill. Codex may show the name “Learning session guard” during normal work. The guard is strongest in Claude Code; the gaps in Codex and Copilot are listed in the “How it works” page of the repo. In Codex, setup also lets sessions write to the notebook folder.</aside>
+</section>
+
+<section class="slide" data-chapter="3 · Safety and limits">
+  <div class="eyebrow"><b>3</b> Safety and limits</div>
+  <h2>It works on my Windows computer;<br>other setups still need testing</h2>
+  <div class="grow"><table>
+    <thead><tr><th style="width:34%">Where</th><th style="width:22%">State</th><th>What we know</th></tr></thead>
+    <tbody>
+    <tr><td>Claude Code on Windows</td><td><span class="mark ok"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>Works</span></td><td>In regular use</td></tr>
+    <tr><td>Codex CLI on Windows</td><td><span class="mark ok"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>Works</span></td><td>Full lessons work, with saving and the guard</td></tr>
+    <tr><td>Copilot CLI on Windows</td><td><span class="mark part"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg>Partly tested</span></td><td>Installs and shows a card; saving not seen yet</td></tr>
+    <tr><td>VS Code, Copilot or Codex panel</td><td><span class="mark no"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><path d="M12 17h.01" /></svg>Not tested</span></td><td>No results yet</td></tr>
+    <tr><td>macOS and Linux, any agent</td><td><span class="mark no"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><path d="M12 17h.01" /></svg>Not tested</span></td><td>No results yet</td></tr>
+    </tbody></table></div>
+  <p class="takeaway">This is version 0.9.0, an early version. Corrections come from an AI model and can be wrong.</p>
+  <aside class="notes">I have no proof yet that the plugin improves anyone’s English, and that is one reason for a trial. On Copilot, saving a lesson and the guard blocking a call have never been seen in real use.</aside>
+</section>
+
+<section class="slide" data-chapter="4 · The proposal">
+  <div class="eyebrow"><b>4</b> The proposal</div>
+  <h2>Let’s try it for 1&nbsp;week</h2>
+  <p class="lead">Joining is optional. You need Git, Node.js&nbsp;18 or later, and Claude Code, Codex or Copilot&nbsp;CLI.</p>
+  <div class="term cmd"><span>npx <span class="nw">github:hoangnvdev/self-learn-plugin</span></span><button class="copy" type="button">Copy</button></div>
+  <div class="cards c3 grow">
+    <div class="card stk"><span class="hd"><span class="ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" x2="12" y1="15" y2="3" /></svg></span><h3>Day 1</h3></span><ul class="even"><li><span class="ok"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg></span><span>Run the install command</span></li><li><span class="ok"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg></span><span>Fill in <code>profile.md</code>,<br>about 2&nbsp;minutes</span></li><li><span class="ok"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg></span><span>Fix 1&nbsp;real message</span></li></ul></div>
+    <div class="card stk"><span class="hd"><span class="ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4" /><path d="M16 2v4" /><rect width="18" height="18" x="3" y="4" rx="2" /><path d="M3 10h18" /><path d="M8 14h.01" /><path d="M12 14h.01" /><path d="M16 14h.01" /><path d="M8 18h.01" /><path d="M12 18h.01" /><path d="M16 18h.01" /></svg></span><h3>Every workday</h3></span><ul class="even"><li><span class="ok"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg></span><span>Do <code>daily</code>,<br>about 5&nbsp;minutes</span></li><li><span class="ok"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg></span><span>Use <code><span class="nw">english-at-work</span></code><br>when a&nbsp;message matters</span></li></ul></div>
+    <div class="card stk"><span class="hd"><span class="ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" /><path d="M15.8 9.2a2.5 2.5 0 0 0-3.5 0l-.3.4-.35-.3a2.42 2.42 0 1 0-3.2 3.6l3.6 3.5 3.6-3.5c1.2-1.2 1.1-2.7.2-3.7" /></svg></span><h3>End of the week</h3></span><ul class="even"><li><span class="ok"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg></span><span>Say what helped<br>and what got in the way</span></li><li><span class="ok"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg></span><span>Decide together:<br>continue, change or stop</span></li></ul></div>
+  </div>
+  <aside class="notes">Codex users have 2 extra steps: run /hooks once and trust “Learning session guard”, and start Codex in a folder you trust. After installing, open a new session, because plugins load when a session starts. Weekly summaries are ready after days 7, 14, 21 and the end of the month, so you may not see one during the trial.</aside>
+</section>
+
+<section class="slide" data-chapter="4 · The proposal">
+  <div class="eyebrow"><b>4</b> The proposal</div>
+  <h2>4&nbsp;ways you can help</h2>
+  <div class="cards c2 grow" style="grid-template-rows:1fr 1fr">
+    <div class="card ask"><span class="ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 16 2 2 4-4" /><path d="M21 10V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l2-1.14" /><path d="m7.5 4.27 9 5.15" /><polyline points="3.29 7 12 12 20.71 7" /><line x1="12" x2="12" y1="22" y2="12" /></svg></span><div><h3>Install it on a clean computer</h3><p>I need to know if setup works<br>for someone who did not build&nbsp;it.</p></div></div>
+    <div class="card ask"><span class="ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 17 10 11 4 5" /><line x1="12" x2="20" y1="19" y2="19" /></svg></span><div><h3>Test it in Copilot&nbsp;CLI</h3><p>One full lesson would show<br>if saving and the guard work there.</p></div></div>
+    <div class="card ask"><span class="ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16" /></svg></span><div><h3>Try it on macOS or&nbsp;Linux</h3><p>So far, it has been tested<br>on Windows only.</p></div></div>
+    <div class="card ask"><span class="ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /><path d="M13 8H7" /><path d="M17 12H7" /></svg></span><div><h3>Tell me what is annoying</h3><p>Open a GitHub issue or message me.<br>Leave out private work text.</p></div></div>
+  </div>
+  <p class="takeaway">Who would like to join, and which agent do you use?</p>
+  <aside class="notes">Stop here and wait for answers. Write down names, agents and operating systems. Even 2 or 3 people are enough to learn something, especially if one uses Copilot or a Mac.</aside>
+</section>
+
+<section class="slide dark" data-chapter="End">
+  <div class="eyebrow">Summary</div>
+  <h2>3&nbsp;things to remember</h2>
+  <div class="three grow">
+    <div><b>1</b><h3>Learn from real messages</h3><p>You fix something real,<br>and one phrase comes back<br>until you know&nbsp;it.</p></div>
+    <div><b>2</b><h3>Your notebook stays local</h3><p>The lesson text still goes<br>to the AI&nbsp;model, so follow<br>the company’s rules.</p></div>
+    <div><b>3</b><h3>Try it for 1&nbsp;week</h3><p>It is an early version.<br>Your feedback decides<br>what happens next.</p></div>
+  </div>
+  <div class="chips"><a href="https://github.com/hoangnvdev/self-learn-plugin" target="_blank" rel="noopener"><span class="nw">github.com/hoangnvdev/self-learn-plugin</span></a><a href="https://github.com/hoangnvdev/self-learn-plugin/blob/main/docs/HOW-IT-WORKS.md" target="_blank" rel="noopener">How it works</a><a href="https://github.com/hoangnvdev/self-learn-plugin/issues" target="_blank" rel="noopener">Report a problem</a></div>
+  <p class="small">Source: the project README, version 0.9.0. Icons: Lucide (ISC). Fonts: Be Vietnam Pro, IBM Plex Sans and JetBrains Mono (OFL).</p>
+  <aside class="notes">Thank you. The README has every command with an example. If you want to look before you install, start with “Privacy and safety” there.</aside>
+</section>
+</main>
+
+<div class="np" id="np" role="region" aria-label="Speaker notes"></div>
+<nav class="bar" aria-label="Slide controls">
+  <div class="prog"></div>
+  <button class="back" type="button" id="prev" aria-label="Previous slide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg></button>
+  <span class="cnt" id="cnt" aria-live="polite"></span>
+  <button type="button" id="next" aria-label="Next slide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg></button>
+  <div class="crumb" id="crumb"></div>
+  <button type="button" id="nb" aria-expanded="false" aria-controls="np">Notes<span class="t">&nbsp;(N)</span></button>
+  <button type="button" id="fb">Full screen<span class="t">&nbsp;(F)</span></button>
+</nav>
+<script>
+{
+const $=id=>document.getElementById(id),root=document.documentElement;
+const slides=[...document.querySelectorAll('.slide')],stage=document.querySelector('.stage'),np=$('np');
+const STAGE_WIDTH=1280,STAGE_HEIGHT=720,BAR_HEIGHT=56,SWIPE_DISTANCE=50,FONT_TIMEOUT_MS=6000,COPY_MESSAGE_MS=1600;
+let cur=0;
+const chapters=[];
+slides.forEach((s,i)=>{const name=s.dataset.chapter;if(!chapters.some(c=>c.name===name))chapters.push({name,i})});
+for(const c of chapters){const b=document.createElement('button');b.type='button';b.textContent=c.name;b.onclick=()=>goTo(c.i);$('crumb').append(b)}
+function fitStage(){
+  const w=innerWidth,h=innerHeight-BAR_HEIGHT,k=Math.min(w/STAGE_WIDTH,h/STAGE_HEIGHT);
+  stage.style.transform=`translate(${(w-STAGE_WIDTH*k)/2}px,${(h-STAGE_HEIGHT*k)/2}px) scale(${k})`;
+}
+function renderSlide(){
+  slides.forEach((s,i)=>{s.classList.toggle('on',i===cur);s.setAttribute('aria-hidden',i!==cur)});
+  $('cnt').textContent=`${cur+1} / ${slides.length}`;
+  document.querySelector('.prog').style.transform=`scaleX(${(cur+1)/slides.length})`;
+  [...$('crumb').children].forEach(b=>b.setAttribute('aria-current',b.textContent===slides[cur].dataset.chapter));
+  np.textContent=slides[cur].querySelector('.notes').textContent;
+}
+function setSlide(i){cur=Math.max(0,Math.min(slides.length-1,i));renderSlide()}
+function goTo(i){setSlide(i);try{history.replaceState(null,'','#s'+(cur+1))}catch{}}
+function readHash(){const m=/^#s(\d+)$/.exec(location.hash);if(m)setSlide(m[1]-1)}
+function toggleNotes(open=!np.classList.contains('open')){np.classList.toggle('open',open);$('nb').setAttribute('aria-expanded',open)}
+function toggleFullscreen(){const p=document.fullscreenElement?document.exitFullscreen():root.requestFullscreen?.();p?.catch(()=>{})}
+$('prev').onclick=()=>goTo(cur-1);$('next').onclick=()=>goTo(cur+1);$('nb').onclick=()=>toggleNotes();$('fb').onclick=toggleFullscreen;
+document.querySelectorAll('.agenda a').forEach(a=>a.onclick=e=>{e.preventDefault();goTo(a.getAttribute('href').slice(2)-1)});
+document.querySelector('.copy').onclick=async e=>{
+  const b=e.currentTarget;
+  try{await navigator.clipboard.writeText('npx github:hoangnvdev/self-learn-plugin');b.textContent='Copied'}catch{b.textContent='Not copied'}
+  setTimeout(()=>b.textContent='Copy',COPY_MESSAGE_MS);
+};
+addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  const onControl=e.target.closest?.('button,a'),key=e.key.toLowerCase();
+  if(key==='arrowright'||key==='pagedown'||(key===' '&&!onControl)){e.preventDefault();goTo(cur+1)}
+  else if(key==='arrowleft'||key==='pageup'){e.preventDefault();goTo(cur-1)}
+  else if(key==='home')goTo(0);
+  else if(key==='end')goTo(slides.length-1);
+  else if(key==='n')toggleNotes();
+  else if(key==='f')toggleFullscreen();
+  else if(key==='escape')toggleNotes(false);
+});
+let touchX=0,touchY=0;
+addEventListener('touchstart',e=>{touchX=e.touches[0].clientX;touchY=e.touches[0].clientY},{passive:true});
+addEventListener('touchend',e=>{
+  const dx=e.changedTouches[0].clientX-touchX,dy=e.changedTouches[0].clientY-touchY;
+  if(Math.abs(dx)>SWIPE_DISTANCE&&Math.abs(dx)>2*Math.abs(dy))goTo(cur+(dx<0?1:-1));
+},{passive:true});
+addEventListener('resize',fitStage);addEventListener('hashchange',readHash);
+fitStage();renderSlide();readHash();
+const sample='Aa → Tiếng Việt ẫ ặ ỗ ữ Ở';
+const fonts=[[17,'Be Vietnam Pro',[400,500,600,700,800]],[15,'IBM Plex Sans',[400,500,600]],[17,'JetBrains Mono',[500,700]]].flatMap(([size,name,weights])=>weights.map(w=>`${w} ${size}px "${name}"`));
+Promise.race([Promise.allSettled(fonts.map(f=>document.fonts.load(f,sample))),new Promise(r=>setTimeout(r,FONT_TIMEOUT_MS))]).then(()=>root.classList.add('ready'));
+}
+</script>
+</body>
+</html>
