@@ -6,7 +6,7 @@
 - It teaches one small software idea at a time.
 - It saves your progress to your own local Git repo, the "notebook", which reads like a document: every correction and session has a key and a one-line summary.
 
-Version 0.8.0. It is in early use: its author has used it since 2026-11-25. The skills work, but details may change.
+Version 0.8.1. It is in early use: its author has used it since 2026-11-25. The skills work, but details may change.
 
 ### What is tested
 
@@ -38,7 +38,7 @@ Choose your agent. If you use more than one, repeat this step for each; they sha
 ```bash
 claude plugin marketplace add hoangnvdev/self-learn-plugin
 claude plugin install learning-coach@self-learn
-node "$HOME/.claude/plugins/cache/self-learn/learning-coach/0.8.0/scripts/setup.mjs"
+node "$HOME/.claude/plugins/cache/self-learn/learning-coach/0.8.1/scripts/setup.mjs"
 ```
 
 **Codex CLI**
@@ -46,12 +46,14 @@ node "$HOME/.claude/plugins/cache/self-learn/learning-coach/0.8.0/scripts/setup.
 ```bash
 codex plugin marketplace add hoangnvdev/self-learn-plugin
 codex plugin add learning-coach@self-learn
-node "$HOME/.codex/plugins/cache/self-learn/learning-coach/0.8.0/scripts/setup.mjs" --agent codex
+node "$HOME/.codex/plugins/cache/self-learn/learning-coach/0.8.1/scripts/setup.mjs" --agent codex
 ```
 
 Then start Codex, run `/hooks` once and trust "Learning session guard". Until you do, Codex does not run the [guard](#learning-session-guard).
 
-Setup also changes `~/.codex/config.toml`, so that a session can save from any folder: it adds the notebook, its `.git` folder and the input folder to `writable_roots`, between two `learning-coach` marker lines. **This applies to every Codex session, not only learning ones**: any of them can then change the notebook, including its Git settings and hooks. The scripts ignore notebook hooks, but your own Git commands there do not. If you already have a `sandbox_workspace_write` section, setup leaves it alone and prints the lines to add.
+For the smoothest sessions, start Codex in a project folder you have told it to trust. In any other folder, such as your home folder, Codex is read-only by default: the skills still work, but Codex asks you to approve the steps that read cards and save. Choose "Yes, proceed" there: "don't ask again" remembers only that exact command, and a `grade` command is different every time.
+
+So that sessions in trusted folders can save without asking, setup also changes `~/.codex/config.toml`: it adds the notebook, its `.git` folder and the input folder to `writable_roots`, between two `learning-coach` marker lines. **This applies to every Codex session that may write files, not only learning ones**: any of them can then change the notebook, including its Git settings and hooks. The scripts ignore notebook hooks, but your own Git commands there do not. If you already have a `sandbox_workspace_write` section, setup leaves it alone and prints the lines to add.
 
 **GitHub Copilot CLI** (only partly tested, see [What is tested](#what-is-tested))
 
